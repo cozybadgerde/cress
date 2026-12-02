@@ -68,6 +68,27 @@ func TestRenderSiteSnippets(t *testing.T) {
 	}
 }
 
+func TestRenderSiteStylesheets(t *testing.T) {
+	renderer, err := NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{Stylesheets: []string{"/company/css/first.css", "/company/css/second.css"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(output)
+	brandStylesEnd := strings.Index(html, "</style>")
+	first := strings.Index(html, `href="/company/css/first.css"`)
+	second := strings.Index(html, `href="/company/css/second.css"`)
+	if brandStylesEnd < 0 || first <= brandStylesEnd || second <= first {
+		t.Fatalf("custom stylesheets were not linked in order after brand styles:\n%s", html)
+	}
+}
+
 func TestRenderRequiresSnippetPlacement(t *testing.T) {
 	renderer := &Renderer{
 		template:  template.Must(template.New("page.gohtml").Parse("<html><head></head><body></body></html>")),
@@ -80,6 +101,47 @@ func TestRenderRequiresSnippetPlacement(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "broken-theme") ||
 		!strings.Contains(err.Error(), "inside <head>") {
 		t.Fatalf("placement error = %v", err)
+	}
+}
+
+func TestRenderRequiresStylesheetPlacement(t *testing.T) {
+	for _, test := range []struct {
+		name, source string
+	}{
+		{name: "missing", source: `<html><head></head><body></body></html>`},
+		{name: "out of order", source: `<html><head><link rel="stylesheet" href="/second.css"><link rel="stylesheet" href="/first.css"></head><body></body></html>`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			renderer := &Renderer{
+				template:  template.Must(template.New("page.gohtml").Parse(test.source)),
+				themeName: "broken-theme",
+			}
+			_, err := renderer.Render(page.Page{
+				Type: page.Ordinary,
+				Site: page.Site{Stylesheets: []string{"/first.css", "/second.css"}},
+			})
+			if err == nil || !strings.Contains(err.Error(), "broken-theme") ||
+				!strings.Contains(err.Error(), "configured stylesheets") {
+				t.Fatalf("placement error = %v", err)
+			}
+		})
+	}
+}
+
+func TestRenderStylesheetLinkAttributeVariations(t *testing.T) {
+	renderer := &Renderer{
+		template: template.Must(template.New("page.gohtml").Parse(
+			`<html><HEAD><LINK href='/first.css' rel='stylesheet' media='screen'>` +
+				"<link\nrel=\"stylesheet\"\nhref=\"/second.css\"></HEAD><body></body></html>",
+		)),
+		themeName: "custom-theme",
+	}
+	_, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{Stylesheets: []string{"/first.css", "/second.css"}},
+	})
+	if err != nil {
+		t.Fatalf("valid stylesheet links were rejected: %v", err)
 	}
 }
 

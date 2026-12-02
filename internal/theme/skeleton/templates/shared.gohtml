@@ -36,6 +36,7 @@
     .table-wrapper .align-center { text-align: center; }
     .table-wrapper .align-right { text-align: right; }
   </style>
+  {{range .Site.Stylesheets}}<link rel="stylesheet" href="{{.}}">{{end}}
   {{range .Site.Snippets.Head}}{{.}}{{end}}
 </head>
 <body>

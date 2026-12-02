@@ -74,6 +74,21 @@ Open `cress.toml`. Every setting has a comment explaining what it does.
 
   All bundled themes use these fonts with readable fallbacks. Cress publishes
   them locally; remote font URLs are not supported.
+- Prefer `[brand]` settings or documented theme options when they cover the
+  change. For other CSS adjustments, list local stylesheets under
+  `[styles].custom`:
+
+  ```toml
+  [styles]
+  custom = [
+    "static/css/syntax.css",
+    "static/css/overrides.css",
+  ]
+  ```
+
+  Cress links them in order after theme and brand styles. It publishes the
+  files unchanged and adds the configured site path to their URLs. Overrides
+  that depend on theme internals may need updating when you change themes.
 - Set `[site] host` to your public address, such as `https://example.org`,
   before you publish. Until then, Cress reminds you that it can't create
   canonical URLs, link previews, structured data, feeds, or a sitemap.

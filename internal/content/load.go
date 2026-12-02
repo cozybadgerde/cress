@@ -70,6 +70,11 @@ func Load(ctx context.Context, site string, config Config) (prepared Prepared, w
 		return prepared, warnings, err
 	}
 	config.Site.Brand.Fonts = fonts
+	stylesheets, err := resolveCustomStylesheets(config.StylesheetSources, found.files)
+	if err != nil {
+		return prepared, warnings, err
+	}
+	config.Site.Stylesheets = stylesheets
 	snippets, err := loadSnippets(ctx, root, config.SnippetSources, found.files)
 	if err != nil {
 		return prepared, warnings, err

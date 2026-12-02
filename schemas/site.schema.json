@@ -126,6 +126,17 @@
       },
       "additionalProperties": true
     },
+    "styles": {
+      "type": "object",
+      "description": "Ordered local CSS files that override theme and brand styles.",
+      "properties": {
+        "custom": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stylesheetPath" }
+        }
+      },
+      "additionalProperties": true
+    },
     "profile": {
       "type": "object",
       "description": "Runtime requires name when site.title is absent.",
@@ -175,6 +186,11 @@
   "additionalProperties": true,
   "$defs": {
     "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "stylesheetPath": {
+      "type": "string",
+      "pattern": "^static/.+\\.css$",
+      "not": { "pattern": "(^|/)\\.{1,2}(/|$)|//|[\\\\?#\\x00-\\x1F\\x7F-\\x9F]" }
+    },
     "snippetPath": {
       "type": "string",
       "minLength": 1,

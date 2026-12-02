@@ -169,6 +169,7 @@ most:
 | `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and `Fonts` with prepared heading and body URLs. |
 | `.Site.Syntax.Highlight` | Whether syntax coloring is on. |
 | `.Site.Snippets.Head`, `.BodyEnd` | Trusted HTML fragments, in configured order. |
+| `.Site.Stylesheets` | Ordered, deployment-prefix-aware URLs for custom CSS files. |
 | `.Site.Custom` | Free-form data from `[theme.custom]`. |
 
 Templates receive prepared values:
@@ -178,6 +179,10 @@ Templates receive prepared values:
   URLs in `.Site.Brand.Fonts.Heading` and `.Site.Brand.Fonts.Body`. Apply each
   font to its role and provide a readable fallback stack. Themes do not fetch
   remote fonts.
+- Render `.Site.Stylesheets` as ordered `<link rel="stylesheet">` elements
+  inside `<head>`, after theme and brand styles. Cress fails a build if a
+  configured stylesheet is missing from the head or links appear out of
+  order. The stylesheet contents stay unchanged.
 - URLs already include the prefix, dates are validated, and descriptions are
   inherited. Don't rebuild or reinterpret them.
 - Show `.Entries` in the given order. Entries have the same fields as pages,

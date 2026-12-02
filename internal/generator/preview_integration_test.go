@@ -97,6 +97,41 @@ func TestPreviewPublishesConfiguredBrandFonts(t *testing.T) {
 	}
 }
 
+func TestPreviewPublishesConfiguredStylesheets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml":               "[site]\npath = '/company/'\n[styles]\ncustom = ['static/css/overrides.css']",
+		"content/index.md":         "+++\ntitle = 'Home'\n+++",
+		"static/css/overrides.css": "body { color: purple; }\n",
+		"public/keep":              "deployable output",
+	})
+	session, _, err := output.NewSession(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := session.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	result, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{
+		Version: "dev", Session: session,
+	})
+	if err != nil || result.Token == "" {
+		t.Fatalf("preview = %+v, %v", result, err)
+	}
+	html, err := os.ReadFile(filepath.Join(session.Directory(), "public", "index.html"))
+	if err != nil || !strings.Contains(string(html), `href="/company/css/overrides.css"`) {
+		t.Fatalf("preview stylesheet link = %s, %v", html, err)
+	}
+	css, err := os.ReadFile(filepath.Join(session.Directory(), "public", "css", "overrides.css"))
+	if err != nil || string(css) != "body { color: purple; }\n" {
+		t.Fatalf("preview stylesheet = %q, %v", css, err)
+	}
+}
+
 func TestIncludedDraftRequiresTitle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

@@ -137,6 +137,67 @@ body_end = ["snippets/end.html"]
 	}
 }
 
+func TestBuildSiteCustomStylesheets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"content/index.md": "+++\ntitle = 'Home'\n+++\nWelcome",
+		"cress.toml": `[site]
+path = '/company/'
+[brand]
+color = '#000000'
+[styles]
+custom = ['static/css/syntax.css', 'static/css/overrides.css']
+`,
+		"static/css/syntax.css":    "code { color: red; }\n",
+		"static/css/overrides.css": "body { margin: 0; }\n",
+	})
+	if _, err := generator.Build(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index.html", "404.html"} {
+		document, err := os.ReadFile(filepath.Join(site, "public", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := string(document)
+		themeStylesheet := strings.Index(html, `href="/company/themes/poppy/site.css"`)
+		brandStyleEnd := strings.Index(html, "</style>")
+		first := strings.Index(html, `href="/company/css/syntax.css"`)
+		second := strings.Index(html, `href="/company/css/overrides.css"`)
+		headEnd := strings.Index(html, "</head>")
+		if themeStylesheet < 0 || brandStyleEnd < themeStylesheet ||
+			first <= brandStyleEnd || second <= first || second >= headEnd {
+			t.Fatalf("%s stylesheets are missing or out of order:\n%s", name, html)
+		}
+	}
+	for name, want := range map[string]string{
+		"syntax.css":    "code { color: red; }\n",
+		"overrides.css": "body { margin: 0; }\n",
+	} {
+		data, err := os.ReadFile(filepath.Join(site, "public", "css", name))
+		if err != nil || string(data) != want {
+			t.Fatalf("published stylesheet %s = %q, %v", name, data, err)
+		}
+	}
+}
+
+func TestBuildMissingCustomStylesheet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml":       "[styles]\ncustom = ['static/css/missing.css']",
+		"content/index.md": "+++\ntitle = 'Home'\n+++",
+	})
+	if _, err := generator.Build(context.Background(), site); err == nil ||
+		!strings.Contains(err.Error(), "styles.custom[0]") ||
+		!strings.Contains(err.Error(), "static/css/missing.css") {
+		t.Fatalf("missing stylesheet error = %v", err)
+	}
+}
+
 func TestBuildErrorsDoNotCreateOutput(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

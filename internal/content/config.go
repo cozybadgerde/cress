@@ -18,17 +18,18 @@ import (
 
 // Config contains parsed site settings and shared presentation data.
 type Config struct {
-	Site            page.Site
-	FontSources     FontSources
-	SnippetSources  SnippetSources
-	Description     string
-	Image           *page.Image
-	Profile         map[string]any
-	ListPerPage     int
-	Host            string
-	Theme           string
-	IncludeDrafts   bool
-	IncludeSnippets bool
+	Site              page.Site
+	FontSources       FontSources
+	StylesheetSources []string
+	SnippetSources    SnippetSources
+	Description       string
+	Image             *page.Image
+	Profile           map[string]any
+	ListPerPage       int
+	Host              string
+	Theme             string
+	IncludeDrafts     bool
+	IncludeSnippets   bool
 }
 
 // FontSources contains site-root-relative local font paths from site config.
@@ -58,7 +59,7 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, fmt.Errorf("cress.toml: parse configuration: %w", err)
 	}
 	input := fields{values: values, source: "cress.toml", kind: "configuration", warnings: &warnings}
-	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets")
+	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets", "styles")
 	site, err := input.readTable("site")
 	if err != nil {
 		return config, warnings, err
@@ -142,6 +143,10 @@ func ParseConfig(source []byte) (Config, []string, error) {
 	}
 	list.warnUnknown("per_page")
 	config.ListPerPage, err = list.readPerPage(config.ListPerPage)
+	if err != nil {
+		return config, warnings, err
+	}
+	config.StylesheetSources, err = input.readStylesheetSources()
 	if err != nil {
 		return config, warnings, err
 	}

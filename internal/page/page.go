@@ -45,15 +45,16 @@ type Navigation struct {
 
 // Site contains prepared site presentation data, not raw configuration.
 type Site struct {
-	Title      string
-	Copyright  string
-	Language   string
-	URL        string
-	Navigation Navigation
-	Custom     map[string]any
-	Brand      Brand
-	Syntax     Syntax
-	Snippets   Snippets
+	Title       string
+	Copyright   string
+	Language    string
+	URL         string
+	Navigation  Navigation
+	Custom      map[string]any
+	Brand       Brand
+	Syntax      Syntax
+	Snippets    Snippets
+	Stylesheets []string
 }
 
 // Snippets contains trusted publisher HTML fragments for the document head

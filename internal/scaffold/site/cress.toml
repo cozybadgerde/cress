@@ -95,6 +95,10 @@ per_page = 3
 # head = ["snippets/consent.html", "snippets/analytics-head.html"]
 # body_end = ["snippets/analytics-footer.html"]
 
+# Optional ordered CSS overrides. Keep files under static/.
+# [styles]
+# custom = ["static/css/syntax.css", "static/css/overrides.css"]
+
 # Who is behind the site, published on the home page as structured data for
 # search engines. Needs [site] host. Fill in only what applies.
 # [profile]

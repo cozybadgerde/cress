@@ -91,10 +91,131 @@ func (renderer *Renderer) render(name string, prepared page.Page) ([]byte, error
 	if err := renderer.template.ExecuteTemplate(&output, name, prepared); err != nil {
 		return nil, fmt.Errorf("render theme template %s: %w", name, err)
 	}
+	if err := verifyStylesheetPlacement(output.Bytes(), renderer.themeName, prepared.Site.Stylesheets); err != nil {
+		return nil, err
+	}
 	if err := verifySnippetPlacement(output.Bytes(), renderer.themeName, prepared.Site.Snippets); err != nil {
 		return nil, err
 	}
 	return output.Bytes(), nil
+}
+
+func verifyStylesheetPlacement(document []byte, themeName string, stylesheets []string) error {
+	if len(stylesheets) == 0 {
+		return nil
+	}
+	head, ok := htmlSection(document, "head")
+	if !ok {
+		return fmt.Errorf("theme %s: configured stylesheets must be linked in order inside <head>", themeName)
+	}
+	cursor := 0
+	for _, stylesheet := range stylesheets {
+		end, found := findStylesheetLink(head, stylesheet, cursor)
+		if !found {
+			return fmt.Errorf("theme %s: configured stylesheets must be linked in order inside <head>", themeName)
+		}
+		cursor = end
+	}
+	return nil
+}
+
+func findStylesheetLink(head []byte, stylesheet string, offset int) (int, bool) {
+	lower := bytes.ToLower(head)
+	for offset < len(head) {
+		relative := bytes.Index(lower[offset:], []byte("<link"))
+		if relative < 0 {
+			return 0, false
+		}
+		start := offset + relative
+		nameEnd := start + len("<link")
+		if nameEnd < len(head) && !isHTMLWhitespace(head[nameEnd]) &&
+			head[nameEnd] != '>' && head[nameEnd] != '/' {
+			offset = nameEnd
+			continue
+		}
+		relativeEnd := bytes.IndexByte(lower[nameEnd:], '>')
+		if relativeEnd < 0 {
+			return 0, false
+		}
+		end := nameEnd + relativeEnd + 1
+		tag := head[start:end]
+		rel, hasRel := htmlAttributeValue(tag, "rel")
+		href, hasHref := htmlAttributeValue(tag, "href")
+		if hasRel && hasHref && hasStylesheetRel(rel) &&
+			href == template.HTMLEscapeString(stylesheet) {
+			return end, true
+		}
+		offset = end
+	}
+	return 0, false
+}
+
+func htmlAttributeValue(tag []byte, name string) (string, bool) {
+	cursor := 1
+	for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) && tag[cursor] != '>' && tag[cursor] != '/' {
+		cursor++
+	}
+	for cursor < len(tag) {
+		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
+			cursor++
+		}
+		if cursor >= len(tag) || tag[cursor] == '>' || tag[cursor] == '/' {
+			return "", false
+		}
+		start := cursor
+		for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) &&
+			tag[cursor] != '=' && tag[cursor] != '>' && tag[cursor] != '/' {
+			cursor++
+		}
+		attribute := strings.ToLower(string(tag[start:cursor]))
+		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
+			cursor++
+		}
+		if cursor >= len(tag) || tag[cursor] != '=' {
+			continue
+		}
+		cursor++
+		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
+			cursor++
+		}
+		if cursor >= len(tag) {
+			return "", false
+		}
+		quote := tag[cursor]
+		if quote == '"' || quote == '\'' {
+			cursor++
+			start = cursor
+			for cursor < len(tag) && tag[cursor] != quote {
+				cursor++
+			}
+			if cursor >= len(tag) {
+				return "", false
+			}
+			value := string(tag[start:cursor])
+			cursor++
+			if attribute == name {
+				return value, true
+			}
+			continue
+		}
+		start = cursor
+		for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) && tag[cursor] != '>' {
+			cursor++
+		}
+		if attribute == name {
+			return string(tag[start:cursor]), true
+		}
+	}
+	return "", false
+}
+
+func hasStylesheetRel(value string) bool {
+	for _, relation := range strings.Fields(value) {
+		if strings.EqualFold(relation, "stylesheet") {
+			return true
+		}
+	}
+	return false
 }
 
 func verifySnippetPlacement(document []byte, themeName string, snippets page.Snippets) error {

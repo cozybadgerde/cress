@@ -128,6 +128,20 @@ body_end = ["snippets/analytics-footer.html"]
 	}
 }
 
+func TestStylesheetSources(t *testing.T) {
+	config, warnings, err := content.ParseConfig([]byte(`
+[styles]
+custom = ["static/css/syntax.css", "static/css/overrides.css"]
+`))
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("configuration failed: %v, %v", err, warnings)
+	}
+	want := []string{"static/css/syntax.css", "static/css/overrides.css"}
+	if !reflect.DeepEqual(config.StylesheetSources, want) {
+		t.Fatalf("stylesheet sources = %v, want %v", config.StylesheetSources, want)
+	}
+}
+
 func TestSyntaxHighlightingSetting(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -209,6 +223,11 @@ func TestInvalidConfig(t *testing.T) {
 		{"[snippets]\nhead = ['../head.html']", "snippets.head[0]"},
 		{"[snippets]\nhead = ['/head.html']", "snippets.head[0]"},
 		{"[snippets]\nhead = ['static/head.html']", "snippets.head[0]"},
+		{"[styles]\ncustom = 'static/site.css'", "styles.custom must be an array of site-root-relative CSS paths under static/"},
+		{"[styles]\ncustom = [1]", "styles.custom[0] must be a path string"},
+		{"[styles]\ncustom = ['/site.css']", "styles.custom[0]"},
+		{"[styles]\ncustom = ['static/css/../site.css']", "styles.custom[0]"},
+		{"[styles]\ncustom = ['static/css/site.scss']", "styles.custom[0]"},
 		{"[site.image]\nsrc = ''\ncaption = false", "site.image.caption"},
 		{"[site.image]\nsrc = ''\ncaption = '[Credit](relative.md)'", "site.image.caption"},
 		{"[site", "parse configuration"},
