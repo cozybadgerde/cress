@@ -60,90 +60,22 @@ func ParseConfig(source []byte) (Config, []string, error) {
 	}
 	input := fields{values: values, source: "cress.toml", kind: "configuration", warnings: &warnings}
 	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets", "styles")
-	site, err := input.readTable("site")
-	if err != nil {
+	var err error
+	if err := input.readSite(&config); err != nil {
 		return config, warnings, err
-	}
-	site.warnUnknown("title", "description", "copyright", "language", "host", "path", "image")
-	config.Site.Title, err = site.readNonblank("title", "")
-	if err != nil {
-		return config, warnings, err
-	}
-	config.Description, err = site.readString("description", "")
-	if err != nil {
-		return config, warnings, err
-	}
-	config.Site.Copyright, err = site.readString("copyright", "")
-	if err != nil {
-		return config, warnings, err
-	}
-	config.Site.Language, err = site.readString("language", "en")
-	if err != nil {
-		return config, warnings, err
-	}
-	if config.Site.Language == "" || strings.Contains(config.Site.Language, "_") {
-		return config, warnings, site.invalidField("language", "must be a valid BCP 47 language tag")
-	}
-	if _, err := language.Parse(config.Site.Language); err != nil {
-		return config, warnings, site.invalidField("language", "must be a valid BCP 47 language tag")
-	}
-	prefix, err := site.readString("path", "/")
-	if err != nil {
-		return config, warnings, err
-	}
-	config.Site.URL, err = validatePath(prefix)
-	if err != nil {
-		return config, warnings, site.invalidField("path", err.Error())
-	}
-	if _, exists := site.values["host"]; exists {
-		host, err := site.readString("host", "")
-		if err != nil {
-			return config, warnings, err
-		}
-		config.Host, err = validateOrigin(host)
-		if err != nil {
-			return config, warnings, site.invalidField("host", err.Error())
-		}
-	}
-	config.Image, err = site.readImage(config.Site.URL)
-	if err != nil {
-		return config, warnings, err
-	}
-	if config.Image != nil {
-		config.Image.Canonical = publicURL(config.Host, config.Image.URL)
 	}
 	config.Site.Navigation, err = input.readNavigation(config.Site.URL)
 	if err != nil {
 		return config, warnings, err
 	}
-	themeFields, err := input.readTable("theme")
-	if err != nil {
+	if err := input.readTheme(&config); err != nil {
 		return config, warnings, err
 	}
-	themeFields.warnUnknown("custom", "name")
-	config.Theme, err = themeFields.readString("name", "")
-	if err != nil {
-		return config, warnings, err
-	}
-	if _, exists := themeFields.values["name"]; exists && !theme.ValidName(config.Theme) {
-		return config, warnings, themeFields.invalidField("name", "must be a lowercase ASCII name with digits or hyphens, starting with a letter")
-	}
-	custom, err := themeFields.readTable("custom")
-	if err != nil {
-		return config, warnings, err
-	}
-	config.Site.Custom = custom.values
 	config.Site.Brand, config.FontSources, err = input.readBrand(config.Site.URL)
 	if err != nil {
 		return config, warnings, err
 	}
-	list, err := input.readTable("list")
-	if err != nil {
-		return config, warnings, err
-	}
-	list.warnUnknown("per_page")
-	config.ListPerPage, err = list.readPerPage(config.ListPerPage)
-	if err != nil {
+	if err := input.readListSettings(&config); err != nil {
 		return config, warnings, err
 	}
 	config.StylesheetSources, err = input.readStylesheetSources()
@@ -154,37 +86,138 @@ func ParseConfig(source []byte) (Config, []string, error) {
 	if err != nil {
 		return config, warnings, err
 	}
+	if err := input.readProfileSettings(&config); err != nil {
+		return config, warnings, err
+	}
+	if err := input.readSyntax(&config); err != nil {
+		return config, warnings, err
+	}
+	return config, warnings, nil
+}
+
+func (input fields) readSite(config *Config) error {
+	site, err := input.readTable("site")
+	if err != nil {
+		return err
+	}
+	site.warnUnknown("title", "description", "copyright", "language", "host", "path", "image")
+	config.Site.Title, err = site.readNonblank("title", "")
+	if err != nil {
+		return err
+	}
+	config.Description, err = site.readString("description", "")
+	if err != nil {
+		return err
+	}
+	config.Site.Copyright, err = site.readString("copyright", "")
+	if err != nil {
+		return err
+	}
+	config.Site.Language, err = site.readString("language", "en")
+	if err != nil {
+		return err
+	}
+	if config.Site.Language == "" || strings.Contains(config.Site.Language, "_") {
+		return site.invalidField("language", "must be a valid BCP 47 language tag")
+	}
+	if _, err := language.Parse(config.Site.Language); err != nil {
+		return site.invalidField("language", "must be a valid BCP 47 language tag")
+	}
+	prefix, err := site.readString("path", "/")
+	if err != nil {
+		return err
+	}
+	config.Site.URL, err = validatePath(prefix)
+	if err != nil {
+		return site.invalidField("path", err.Error())
+	}
+	if _, exists := site.values["host"]; exists {
+		host, err := site.readString("host", "")
+		if err != nil {
+			return err
+		}
+		config.Host, err = validateOrigin(host)
+		if err != nil {
+			return site.invalidField("host", err.Error())
+		}
+	}
+	config.Image, err = site.readImage(config.Site.URL)
+	if err != nil {
+		return err
+	}
+	if config.Image != nil {
+		config.Image.Canonical = publicURL(config.Host, config.Image.URL)
+	}
+	return nil
+}
+
+func (input fields) readTheme(config *Config) error {
+	themeFields, err := input.readTable("theme")
+	if err != nil {
+		return err
+	}
+	themeFields.warnUnknown("custom", "name")
+	config.Theme, err = themeFields.readString("name", "")
+	if err != nil {
+		return err
+	}
+	if _, exists := themeFields.values["name"]; exists && !theme.ValidName(config.Theme) {
+		return themeFields.invalidField("name", "must be a lowercase ASCII name with digits or hyphens, starting with a letter")
+	}
+	custom, err := themeFields.readTable("custom")
+	if err != nil {
+		return err
+	}
+	config.Site.Custom = custom.values
+	return nil
+}
+
+func (input fields) readListSettings(config *Config) error {
+	list, err := input.readTable("list")
+	if err != nil {
+		return err
+	}
+	list.warnUnknown("per_page")
+	config.ListPerPage, err = list.readPerPage(config.ListPerPage)
+	return err
+}
+
+func (input fields) readProfileSettings(config *Config) error {
 	profile, err := input.readProfile(config.Site.Title)
 	if err != nil {
-		return config, warnings, err
+		return err
 	}
-	if profile != nil && config.Host != "" {
-		profile["url"] = config.Host + config.Site.URL
-		if config.Description != "" {
-			profile["description"] = config.Description
-		}
-		if logo := config.Site.Brand.Logo; logo != nil {
-			profile["logo"] = publicURL(config.Host, logo.URL)
-		}
-		if config.Image != nil {
-			profile["image"] = config.Image.Canonical
-		}
-		config.Profile = profile
+	if profile == nil || config.Host == "" {
+		return nil
 	}
+	profile["url"] = config.Host + config.Site.URL
+	if config.Description != "" {
+		profile["description"] = config.Description
+	}
+	if logo := config.Site.Brand.Logo; logo != nil {
+		profile["logo"] = publicURL(config.Host, logo.URL)
+	}
+	if config.Image != nil {
+		profile["image"] = config.Image.Canonical
+	}
+	config.Profile = profile
+	return nil
+}
+
+func (input fields) readSyntax(config *Config) error {
 	syntax, err := input.readTable("syntax")
 	if err != nil {
-		return config, warnings, err
+		return err
 	}
-
 	syntax.warnUnknown("highlight")
 	if value, exists := syntax.values["highlight"]; exists {
 		enabled, ok := value.(bool)
 		if !ok {
-			return config, warnings, syntax.invalidField("highlight", "must be a boolean")
+			return syntax.invalidField("highlight", "must be a boolean")
 		}
 		config.Site.Syntax.Highlight = enabled
 	}
-	return config, warnings, nil
+	return nil
 }
 
 func (input fields) readNavigation(prefix string) (page.Navigation, error) {
