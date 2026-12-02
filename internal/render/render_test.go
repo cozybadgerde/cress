@@ -110,6 +110,7 @@ func TestRenderRequiresStylesheetPlacement(t *testing.T) {
 	}{
 		{name: "missing", source: `<html><head></head><body></body></html>`},
 		{name: "out of order", source: `<html><head><link rel="stylesheet" href="/second.css"><link rel="stylesheet" href="/first.css"></head><body></body></html>`},
+		{name: "commented link", source: `<!-- <head><link rel="stylesheet" href="/first.css"></head> --><html><head></head><body></body></html>`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			renderer := &Renderer{
@@ -131,8 +132,9 @@ func TestRenderRequiresStylesheetPlacement(t *testing.T) {
 func TestRenderStylesheetLinkAttributeVariations(t *testing.T) {
 	renderer := &Renderer{
 		template: template.Must(template.New("page.gohtml").Parse(
-			`<html><HEAD><LINK href='/first.css' rel='stylesheet' media='screen'>` +
-				"<link\nrel=\"stylesheet\"\nhref=\"/second.css\"></HEAD><body></body></html>",
+			`<html><HEAD title="head > content"><LINK title='link > content' HREF='/first.css' REL='StyleSheet' media='screen'>` +
+				"<!-- <link rel=\"stylesheet\" href=\"/comment.css\"> -->" +
+				"<link\nREL=\"StyleSheet\"\nHREF=\"/second.css\"></HEAD><body></body></html>",
 		)),
 		themeName: "custom-theme",
 	}
@@ -142,6 +144,40 @@ func TestRenderStylesheetLinkAttributeVariations(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("valid stylesheet links were rejected: %v", err)
+	}
+}
+
+func TestRenderRequiresSnippetOutsideHTMLComments(t *testing.T) {
+	renderer := &Renderer{
+		template: template.Must(template.New("page.gohtml").Parse(
+			`<!-- <head><meta name="required"></head> --><html><head></head><body></body></html>`,
+		)),
+		themeName: "commented-theme",
+	}
+	_, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{Snippets: page.Snippets{Head: []template.HTML{`<meta name="required">`}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "inside <head>") {
+		t.Fatalf("commented snippet satisfied placement check: %v", err)
+	}
+}
+
+func TestRenderRequiresSnippetsInOrder(t *testing.T) {
+	renderer := &Renderer{
+		template: template.Must(template.New("page.gohtml").Parse(
+			`<html><head><meta name="second"><meta name="first"></head><body></body></html>`,
+		)),
+		themeName: "out-of-order-theme",
+	}
+	_, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{Snippets: page.Snippets{
+			Head: []template.HTML{`<meta name="first">`, `<meta name="second">`},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "rendered in order") {
+		t.Fatalf("out-of-order snippets passed placement check: %v", err)
 	}
 }
 
