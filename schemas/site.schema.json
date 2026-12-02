@@ -86,6 +86,14 @@
           },
           "required": ["src", "alt"],
           "additionalProperties": true
+        },
+        "fonts": {
+          "type": "object",
+          "properties": {
+            "heading": { "type": "string", "pattern": "^static/fonts/.+\\.woff2$" },
+            "body": { "type": "string", "pattern": "^static/fonts/.+\\.woff2$" }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": true

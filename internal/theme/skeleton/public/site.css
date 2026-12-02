@@ -1,4 +1,5 @@
-body { max-width: 70rem; margin: 0 auto; padding: 1rem; font-family: sans-serif; }
+body { max-width: 70rem; margin: 0 auto; padding: 1rem; font-family: var(--brand-font-body, sans-serif); }
+h1, h2, h3, h4, h5, h6 { font-family: var(--brand-font-heading, sans-serif); }
 .not-found { padding-block: 3rem; text-align: center; }
 .not-found-code { margin: 0; color: currentColor; font-size: clamp(4rem, 18vw, 7rem); font-weight: 700; line-height: 1; }
 .not-found h1 { margin: 1rem 0; }

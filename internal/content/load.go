@@ -62,10 +62,16 @@ func Load(ctx context.Context, site string, config Config) (prepared Prepared, w
 	if err != nil {
 		return prepared, warnings, err
 	}
+	fonts, err := resolveBrandFonts(config.FontSources, found.files)
+	if err != nil {
+		return prepared, warnings, err
+	}
+	config.Site.Brand.Fonts = fonts
 	for index := range prepared.Pages {
 		if err := ctx.Err(); err != nil {
 			return prepared, warnings, err
 		}
+		prepared.Pages[index].Data.Site = config.Site
 		if err := renderContent(&prepared.Pages[index], config, found.files); err != nil {
 			return prepared, warnings, err
 		}

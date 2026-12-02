@@ -65,6 +65,13 @@ type Brand struct {
 	Color   string
 	Logo    *Image
 	Favicon string
+	Fonts   Fonts
+}
+
+// Fonts holds optional, prepared font asset URLs for each text role.
+type Fonts struct {
+	Heading string
+	Body    string
 }
 
 // Page holds prepared page data, without source or generator access.

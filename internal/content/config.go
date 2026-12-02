@@ -16,9 +16,10 @@ import (
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
-// Config contains validated site settings and prepared shared presentation data.
+// Config contains parsed site settings and shared presentation data.
 type Config struct {
 	Site          page.Site
+	FontSources   FontSources
 	Description   string
 	Image         *page.Image
 	Profile       map[string]any
@@ -26,6 +27,12 @@ type Config struct {
 	Host          string
 	Theme         string
 	IncludeDrafts bool
+}
+
+// FontSources contains site-root-relative local font paths from site config.
+type FontSources struct {
+	Heading string
+	Body    string
 }
 
 // ParseConfig validates TOML site configuration and resolves shared URLs.
@@ -114,7 +121,7 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, err
 	}
 	config.Site.Custom = custom.values
-	config.Site.Brand, err = input.readBrand(config.Site.URL)
+	config.Site.Brand, config.FontSources, err = input.readBrand(config.Site.URL)
 	if err != nil {
 		return config, warnings, err
 	}

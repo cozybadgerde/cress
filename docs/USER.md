@@ -63,6 +63,17 @@ Open `cress.toml`. Every setting has a comment explaining what it does.
   `/about/`, not file names.
 - Replace the placeholder logo and favicon in `static/images/`, or remove
   their settings from `[brand]`.
+- Add optional local WOFF2 fonts under `static/fonts/` and set their roles in
+  `[brand.fonts]`. Use variable fonts if you need multiple weights:
+
+  ```toml
+  [brand.fonts]
+  heading = "static/fonts/signika.woff2"
+  body = "static/fonts/poppins.woff2"
+  ```
+
+  All bundled themes use these fonts with readable fallbacks. Cress publishes
+  them locally; remote font URLs are not supported.
 - Set `[site] host` to your public address, such as `https://example.org`,
   before you publish. Until then, Cress reminds you that it can't create
   canonical URLs, link previews, structured data, feeds, or a sitemap.

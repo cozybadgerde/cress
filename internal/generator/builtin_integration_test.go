@@ -146,6 +146,85 @@ func TestBuiltinIdentityHomeLink(t *testing.T) {
 	}
 }
 
+func TestBrandFontsAcrossBuiltinThemes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "clover", "anemone"} {
+		t.Run(themeName, func(t *testing.T) {
+			site := createSite(t, map[string]string{
+				"cress.toml": "[site]\npath = '/company/'\n[theme]\nname = '" + themeName +
+					"'\n[brand.fonts]\nheading = 'static/fonts/heading.woff2'\nbody = 'static/fonts/body.woff2'",
+				"content/index.md":           "+++\ntitle = 'Home'\n+++",
+				"static/fonts/heading.woff2": "heading font bytes",
+				"static/fonts/body.woff2":    "body font bytes",
+			})
+			if _, err := generator.Build(context.Background(), site); err != nil {
+				t.Fatal(err)
+			}
+			html, err := os.ReadFile(filepath.Join(site, "public/index.html"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{
+				`src: url("/company/fonts/heading.woff2") format("woff2")`,
+				`src: url("/company/fonts/body.woff2") format("woff2")`,
+				`--brand-font-heading: "CressHeading"`,
+				`--brand-font-body: "CressBody"`,
+			} {
+				if !strings.Contains(string(html), want) {
+					t.Errorf("rendered page missing %q: %s", want, html)
+				}
+			}
+			css, err := os.ReadFile(filepath.Join(site, "public", "themes", themeName, "site.css"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"var(--brand-font-body", "var(--brand-font-heading"} {
+				if !strings.Contains(string(css), want) {
+					t.Errorf("theme stylesheet missing %q", want)
+				}
+			}
+			for source, published := range map[string]string{
+				"static/fonts/heading.woff2": "public/fonts/heading.woff2",
+				"static/fonts/body.woff2":    "public/fonts/body.woff2",
+			} {
+				sourceBytes, err := os.ReadFile(filepath.Join(site, source))
+				if err != nil {
+					t.Fatal(err)
+				}
+				publishedBytes, err := os.ReadFile(filepath.Join(site, published))
+				if err != nil || string(publishedBytes) != string(sourceBytes) {
+					t.Errorf("font file changed or missing: %s -> %s: %v", source, published, err)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(site, "public", "static")); !os.IsNotExist(err) {
+				t.Fatalf("static source directory was published: %v", err)
+			}
+		})
+	}
+}
+
+func TestBrandFontMustBePublishedStaticFile(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml":        "[brand.fonts]\nheading = 'static/fonts/missing.woff2'",
+		"content/index.md":  "+++\ntitle = 'Home'\n+++",
+		"public/index.html": "previous output",
+	})
+	if _, err := generator.Build(context.Background(), site); err == nil ||
+		!strings.Contains(err.Error(), "brand.fonts.heading") ||
+		!strings.Contains(err.Error(), "static/fonts/missing.woff2") {
+		t.Fatalf("missing font did not produce an actionable error: %v", err)
+	}
+	output, err := os.ReadFile(filepath.Join(site, "public/index.html"))
+	if err != nil || string(output) != "previous output" {
+		t.Fatalf("failed font validation changed output: %q, %v", output, err)
+	}
+}
+
 func TestBuiltinScaffoldBuildsInSupportedLanguages(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
@@ -232,7 +311,7 @@ func TestBuiltinCompletePageStructure(t *testing.T) {
 				t.Fatal(err)
 			}
 			html := string(data)
-			for _, invariant := range []string{`<html lang="en">`, `href="#main"`, `id="main" tabindex="-1"`, `aria-label="Main"`, `aria-label="Footer"`, `<style>:root { --link: #a8231a; }</style>`} {
+			for _, invariant := range []string{`<html lang="en">`, `href="#main"`, `id="main" tabindex="-1"`, `aria-label="Main"`, `aria-label="Footer"`, `:root { --link: #a8231a; }`} {
 				if file == "index.html" && invariant == `id="main" tabindex="-1"` {
 					invariant = `id="main" class="landing" tabindex="-1"`
 				}

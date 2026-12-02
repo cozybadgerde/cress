@@ -70,6 +70,12 @@ highlight = true
 # Browser tab icon.
 favicon = "/images/favicon.svg"
 
+# Optional local WOFF2 fonts. Use variable fonts when you need multiple
+# weights. Files under static/fonts/ publish under /fonts/.
+# [brand.fonts]
+# heading = "static/fonts/heading.woff2"
+# body = "static/fonts/body.woff2"
+
 # Logo shown beside the site title. Replace the gray placeholder in
 # static/images/ before publishing. Square or round artwork fits best.
 # Leave alt empty when the site title is shown, so it isn't read twice.

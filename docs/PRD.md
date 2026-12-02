@@ -311,16 +311,12 @@ title-image caption data. Each theme renders provided title-image captions
 and styles captioned content without dropping its text or links.
 These responsibilities apply equally to bundled and third-party themes.
 
-Brand settings express site-wide identity and apply across the bundled themes.
-For 1.1.0, keep the existing accent color, favicon, and logo, and add optional
-local fonts for headings and body text. Themes apply each font to its role and
-provide readable fallback stacks. Cress publishes local font files; remote
-font URLs are out of scope.
-
-Defer background images and expanded background, foreground, or component
-color settings. Keep the accent color as the only configurable brand color.
-Use theme settings or custom stylesheets for theme-specific presentation.
-Themes document the custom settings they consume.
+Brand settings help site owners carry their identity across themes. Let them
+choose distinct typefaces for headings and body text alongside their existing
+brand elements. Bundled themes apply configured typefaces and keep readable
+fallbacks. Fonts come from the site project, not a remote service. Keep brand
+identity distinct from theme-specific presentation. Themes document the
+custom settings they consume.
 
 Theme labels follow the configured site language. Missing requested labels
 or unavailable translations fail clearly rather than produce silent or

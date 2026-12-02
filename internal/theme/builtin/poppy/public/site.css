@@ -17,8 +17,11 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font: 1.125rem/1.7 system-ui, sans-serif;
+  font: 1.125rem/1.7 var(--brand-font-body, system-ui), sans-serif;
   overflow-wrap: anywhere;
+}
+h1, h2, h3, h4, h5, h6, .site-title {
+  font-family: var(--brand-font-heading, system-ui, sans-serif);
 }
 a { color: var(--link); text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: .15em; }

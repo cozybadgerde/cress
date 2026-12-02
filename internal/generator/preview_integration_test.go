@@ -58,6 +58,45 @@ func TestPreviewDraftIsolation(t *testing.T) {
 	}
 }
 
+func TestPreviewPublishesConfiguredBrandFonts(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml":              "[site]\npath = '/company/'\n[brand.fonts]\nbody = 'static/fonts/body.woff2'",
+		"content/index.md":        "+++\ntitle = 'Home'\n+++",
+		"static/fonts/body.woff2": "body font bytes",
+		"public/keep":             "deployable output",
+	})
+	session, _, err := output.NewSession(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := session.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	result, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{
+		Version: "dev", Session: session,
+	})
+	if err != nil || result.Token == "" {
+		t.Fatalf("preview = %+v, %v", result, err)
+	}
+	html, err := os.ReadFile(filepath.Join(session.Directory(), "public", "index.html"))
+	if err != nil || !strings.Contains(string(html), `url("/company/fonts/body.woff2")`) {
+		t.Fatalf("preview font URL = %s, %v", html, err)
+	}
+	font, err := os.ReadFile(filepath.Join(session.Directory(), "public", "fonts", "body.woff2"))
+	if err != nil || string(font) != "body font bytes" {
+		t.Fatalf("preview font asset = %q, %v", font, err)
+	}
+	deployable, err := os.ReadFile(filepath.Join(site, "public", "keep"))
+	if err != nil || string(deployable) != "deployable output" {
+		t.Fatalf("preview touched deployable output: %q, %v", deployable, err)
+	}
+}
+
 func TestIncludedDraftRequiresTitle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

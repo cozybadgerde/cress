@@ -85,6 +85,27 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
+func TestBrandFontSources(t *testing.T) {
+	config, warnings, err := content.ParseConfig([]byte(`
+[site]
+path = "/company/"
+
+[brand.fonts]
+heading = "static/fonts/signika.woff2"
+body = "static/fonts/poppins.woff2"
+`))
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("configuration failed: %v, %v", err, warnings)
+	}
+	want := content.FontSources{
+		Heading: "static/fonts/signika.woff2",
+		Body:    "static/fonts/poppins.woff2",
+	}
+	if !reflect.DeepEqual(config.FontSources, want) {
+		t.Fatalf("font sources = %+v, want %+v", config.FontSources, want)
+	}
+}
+
 func TestSyntaxHighlightingSetting(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -156,6 +177,11 @@ func TestInvalidConfig(t *testing.T) {
 		{"[theme]\ncustom = []", "theme.custom"},
 		{"syntax = false", "syntax must be a table"},
 		{"[syntax]\nhighlight = 'true'", "syntax.highlight must be a boolean"},
+		{"[brand.fonts]\nheading = ''", "brand.fonts.heading must be a nonempty string"},
+		{"[brand.fonts]\nheading = '/fonts/heading.woff2'", "brand.fonts.heading must be a site-root-relative .woff2 path under static/fonts/"},
+		{"[brand.fonts]\nbody = 'static/fonts/../body.woff2'", "brand.fonts.body must be a site-root-relative .woff2 path under static/fonts/"},
+		{"[brand.fonts]\nbody = 'static/fonts/body.ttf'", "brand.fonts.body must be a site-root-relative .woff2 path under static/fonts/"},
+		{"[brand.fonts]\nbody = 1", "brand.fonts.body must be a string"},
 		{"[site.image]\nsrc = ''\ncaption = false", "site.image.caption"},
 		{"[site.image]\nsrc = ''\ncaption = '[Credit](relative.md)'", "site.image.caption"},
 		{"[site", "parse configuration"},
