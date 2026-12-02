@@ -132,6 +132,12 @@ deployable output and other sessions. Draft visibility cannot leak between
 sessions or into normal builds.
 Normal builds never promote preview artifacts into deployable output.
 
+Preview binds to loopback but does not authenticate local clients. It is
+intended for trusted single-user machines; isolation between users on shared
+hosts is out of scope. Loopback is a host-network boundary, not a
+per-user authorization boundary. Revisit this decision before supporting
+shared-host or remote preview use.
+
 Use the normal complete generation pipeline and output-protection
 boundaries for each preview target, including automatic rebuilds.
 Preserve the session's target and draft mode. Incremental rendering is not

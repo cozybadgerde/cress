@@ -344,6 +344,10 @@ Each preview session generates and serves its own output without requiring
 or modifying deployable output. A session must not overwrite another
 session's output or change its draft choice.
 
+Preview is for trusted single-user machines. It listens on loopback but does
+not authenticate local clients; isolation between users on shared hosts is
+outside scope.
+
 Source edits trigger automatic rebuilding. Invalid source edits report
 actionable errors while the last successful preview remains available and
 the server keeps running. The latest source changes must not be lost,

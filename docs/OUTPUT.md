@@ -20,6 +20,10 @@ cress site preview --drafts --port 0 my-site
 - It listens only on `127.0.0.1`. `--port 0` picks a free port. A busy port
   fails instead of silently picking another.
 - It doesn't open a browser and has no option for remote access.
+- Use preview only on a trusted single-user machine. Loopback restricts the
+  listener to the host but does not authenticate local users or processes.
+  They can read served pages, including drafts. Shared or multi-user hosts
+  are outside the supported access boundary.
 - It serves below `site.path` and redirects `/` there. Canonical and sitemap
   URLs keep `site.host`. Changing `site.path` prints the new address.
 - Preview content is as trusted as published content, including raw HTML and
