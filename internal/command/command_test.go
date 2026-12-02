@@ -25,6 +25,7 @@ func TestCommands(t *testing.T) {
 		{name: "theme help", args: []string{"theme", "--help"}, want: "Theme development"},
 		{name: "build help", args: []string{"site", "build", "--help"}, want: "[directory]"},
 		{name: "preview help", args: []string{"site", "preview", "--help"}, want: "--drafts"},
+		{name: "preview snippet flag help", args: []string{"site", "preview", "--help"}, want: "--include-snippets"},
 		{name: "preview too many directories", args: []string{"site", "preview", "one", "two"}, wantError: true},
 		{name: "preview invalid port", args: []string{"site", "preview", "--port", "-1"}, wantError: true},
 		{name: "unknown root command", args: []string{"unknown"}, wantError: true},

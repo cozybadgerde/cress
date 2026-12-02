@@ -78,7 +78,8 @@ cleanup errors after confirmed publication leave the new result in place.
 1. **Acquire.** Take the site-wide OS advisory writer lock and recover only
    verified interrupted transactions. Hold ownership for the whole build.
 2. **Load.** Read the site configuration, Markdown files, page assets,
-   and shared static files. Parse TOML configuration and frontmatter.
+   shared static files, and configured snippets. Parse TOML configuration
+   and frontmatter.
 3. **Validate.** Reject malformed input and invalid known fields. Warn
    about unknown fields. Keep open theme customizations as custom data.
 4. **Resolve.** Apply site metadata defaults and explicit page overrides,
@@ -148,10 +149,12 @@ manual-recovery guidance.
 Preview reuses the full build flow for every rebuild.
 
 - `cress site preview` fixes draft visibility for the running session.
-  Native fsnotify events cover the configuration and source trees, not
-  deployable output or private writer state.
+  Configured site snippets stay out unless `--include-snippets` is set.
+  Native fsnotify events cover the configuration, source trees, and configured
+  snippet directories, not deployable output or private writer state.
 - Each session owns a private temporary output directory and a fixed
-  draft choice. Sessions never share output or touch deployable output.
+  draft and snippet choice. Sessions never share output or touch deployable
+  output.
 - The session serves its last verified output. A failed rebuild keeps
   that output and reports the failure.
 - Source edits schedule a rebuild. Edits during a rebuild schedule
@@ -179,10 +182,11 @@ removed; unknown or ambiguous evidence is preserved and reported.
 
 A preview build takes the same site writer lock as a normal build, but
 opens only its session's output state, not deployable recovery state.
-Generation prepares the same pages, assets, and templates, with an explicit
-draft visibility setting. Writer outcomes include a verified output token
-so a failed attempt can distinguish restored or confirmed output from an
-unusable target. Output errors remain errors even when a token is usable.
+Generation prepares the same pages, assets, and templates, with explicit
+draft visibility and snippet inclusion. Writer outcomes include a verified
+output token so a failed attempt can distinguish restored or confirmed output
+from an unusable target. Output errors remain errors even when a token is
+usable.
 
 `internal/preview` owns loopback HTTP serving, watcher lifetime, and rebuild
 scheduling. Directory watches detect atomic saves and are updated when

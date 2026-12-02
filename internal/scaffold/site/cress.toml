@@ -88,6 +88,13 @@ alt = ""
 # /journal/list/2/. A list page can override this; 0 shows every entry.
 per_page = 3
 
+# Trusted local HTML fragments are inserted in configured order. Store them
+# outside static/, themes/, public/, and .cress/, for example in snippets/.
+# Preview omits them by default.
+# [snippets]
+# head = ["snippets/consent.html", "snippets/analytics-head.html"]
+# body_end = ["snippets/analytics-footer.html"]
+
 # Who is behind the site, published on the home page as structured data for
 # search engines. Needs [site] host. Fill in only what applies.
 # [profile]

@@ -27,14 +27,15 @@ const (
 	loopbackHost    = "127.0.0.1"
 )
 
-// Options fixes the site's preview mode and terminal destinations.
+// Options fixes draft and snippet visibility and terminal destinations.
 type Options struct {
-	Directory string
-	Version   string
-	Drafts    bool
-	Port      int
-	Output    io.Writer
-	Errors    io.Writer
+	Directory       string
+	Version         string
+	Drafts          bool
+	IncludeSnippets bool
+	Port            int
+	Output          io.Writer
+	Errors          io.Writer
 }
 
 // Run serves isolated output until cancellation or a fatal preview failure.
@@ -91,7 +92,10 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 			runErr = errors.Join(runErr, pages.root.Close())
 		}
 	}()
-	request := generator.PreviewRequest{Version: options.Version, Drafts: options.Drafts, Session: session}
+	request := generator.PreviewRequest{
+		Version: options.Version, Drafts: options.Drafts,
+		IncludeSnippets: options.IncludeSnippets, Session: session,
+	}
 	result, err := build(ctx, request)
 	if reportErr := reportWarnings(options.Errors, result.Warnings); reportErr != nil || err != nil {
 		return errors.Join(err, reportErr, listener.Close())
@@ -121,6 +125,11 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 	mode := "drafts excluded"
 	if options.Drafts {
 		mode = "drafts included"
+	}
+	if options.IncludeSnippets {
+		mode += ", snippets included"
+	} else {
+		mode += ", snippets excluded"
 	}
 	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n", address, pages.prefix, mode); err != nil {
 		return err

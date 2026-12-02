@@ -10,6 +10,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/cozybadgerde/cress/internal/page"
 )
 
 // Asset is an unchanged local file or generated publication file.
@@ -19,8 +21,9 @@ type Asset struct {
 	Data        []byte
 }
 
-// Prepared holds visible pages and their publishable assets.
+// Prepared holds site presentation, visible pages, and publishable assets.
 type Prepared struct {
+	Site   page.Site
 	Pages  []Page
 	Assets []Asset
 }
@@ -67,6 +70,14 @@ func Load(ctx context.Context, site string, config Config) (prepared Prepared, w
 		return prepared, warnings, err
 	}
 	config.Site.Brand.Fonts = fonts
+	snippets, err := loadSnippets(ctx, root, config.SnippetSources, found.files)
+	if err != nil {
+		return prepared, warnings, err
+	}
+	if config.IncludeSnippets {
+		config.Site.Snippets = snippets
+	}
+	prepared.Site = config.Site
 	for index := range prepared.Pages {
 		if err := ctx.Err(); err != nil {
 			return prepared, warnings, err

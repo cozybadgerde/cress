@@ -100,6 +100,43 @@ func TestBuildSite(t *testing.T) {
 	}
 }
 
+func TestBuildSiteSnippets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"content/index.md":   "+++\ntitle = 'Home'\n+++\nWelcome",
+		"snippets/head.html": `<meta name="site-snippet">`,
+		"snippets/end.html":  `<script>finish()</script>`,
+		"cress.toml": `[snippets]
+head = ["snippets/head.html"]
+body_end = ["snippets/end.html"]
+`,
+	})
+	if _, err := generator.Build(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index.html", "404.html"} {
+		document, err := os.ReadFile(filepath.Join(site, "public", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := string(document)
+		headEnd := strings.Index(html, "</head>")
+		bodyEnd := strings.Index(html, "</body>")
+		headSnippet := strings.Index(html, `<meta name="site-snippet">`)
+		endSnippet := strings.Index(html, "<script>finish()</script>")
+		if headSnippet < 0 || headSnippet >= headEnd || endSnippet < 0 || endSnippet >= bodyEnd {
+			t.Fatalf("%s missing snippets in required locations:\n%s", name, html)
+		}
+	}
+	for _, name := range []string{"snippets/head.html", "snippets/end.html"} {
+		if _, err := os.Lstat(filepath.Join(site, "public", name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("snippet source %s was separately published: %v", name, err)
+		}
+	}
+}
+
 func TestBuildErrorsDoNotCreateOutput(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

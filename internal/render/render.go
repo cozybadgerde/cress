@@ -15,6 +15,7 @@ import (
 // Renderer composes prepared pages with a complete theme package.
 type Renderer struct {
 	template      *template.Template
+	themeName     string
 	notFoundTitle string
 }
 
@@ -57,7 +58,9 @@ func NewPackageRenderer(pkg theme.Package) (*Renderer, error) {
 	if strings.TrimSpace(notFoundMessage) == "" {
 		return nil, fmt.Errorf("theme %s: label %q must not be empty", pkg.Manifest.Name, "not_found_message")
 	}
-	return &Renderer{template: parsed, notFoundTitle: notFoundTitle}, nil
+	return &Renderer{
+		template: parsed, themeName: pkg.Manifest.Name, notFoundTitle: notFoundTitle,
+	}, nil
 }
 
 // Render produces a complete page without discovering or modifying content.
@@ -88,5 +91,107 @@ func (renderer *Renderer) render(name string, prepared page.Page) ([]byte, error
 	if err := renderer.template.ExecuteTemplate(&output, name, prepared); err != nil {
 		return nil, fmt.Errorf("render theme template %s: %w", name, err)
 	}
+	if err := verifySnippetPlacement(output.Bytes(), renderer.themeName, prepared.Site.Snippets); err != nil {
+		return nil, err
+	}
 	return output.Bytes(), nil
+}
+
+func verifySnippetPlacement(document []byte, themeName string, snippets page.Snippets) error {
+	if hasFragments(snippets.Head) {
+		head, ok := htmlSection(document, "head")
+		if !ok || !containsInOrder(head, snippets.Head) {
+			return fmt.Errorf("theme %s: configured head snippets must be rendered in order inside <head>", themeName)
+		}
+	}
+	if hasFragments(snippets.BodyEnd) {
+		body, ok := htmlSection(document, "body")
+		if !ok || !endsWithFragments(body, snippets.BodyEnd) {
+			return fmt.Errorf("theme %s: configured body_end snippets must end the <body> content in order", themeName)
+		}
+	}
+	return nil
+}
+
+func htmlSection(document []byte, tag string) ([]byte, bool) {
+	lower := bytes.ToLower(document)
+	opening := []byte("<" + tag)
+	start := bytes.Index(lower, opening)
+	for start >= 0 {
+		end := start + len(opening)
+		if end < len(lower) && (lower[end] == '>' || lower[end] == '/' ||
+			lower[end] == ' ' || lower[end] == '\n' || lower[end] == '\r' || lower[end] == '\t') {
+			contentStart := bytes.IndexByte(lower[end:], '>')
+			if contentStart < 0 {
+				return nil, false
+			}
+			contentStart += end + 1
+			closing := bytes.Index(lower[contentStart:], []byte("</"+tag+">"))
+			if closing < 0 {
+				return nil, false
+			}
+			return document[contentStart : contentStart+closing], true
+		}
+		next := bytes.Index(lower[end:], opening)
+		if next < 0 {
+			break
+		}
+		start = end + next
+	}
+	return nil, false
+}
+
+func hasFragments(fragments []template.HTML) bool {
+	for _, fragment := range fragments {
+		if len(fragment) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func containsInOrder(section []byte, fragments []template.HTML) bool {
+	for _, fragment := range fragments {
+		if len(fragment) == 0 {
+			continue
+		}
+		index := bytes.Index(section, []byte(fragment))
+		if index < 0 {
+			return false
+		}
+		section = section[index+len(fragment):]
+	}
+	return true
+}
+
+func endsWithFragments(section []byte, fragments []template.HTML) bool {
+	remaining := section
+	for index := len(fragments) - 1; index >= 0; index-- {
+		fragment := []byte(fragments[index])
+		if len(fragment) == 0 {
+			continue
+		}
+		var found bool
+		remaining, found = removeTrailingFragment(remaining, fragment)
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func removeTrailingFragment(section, fragment []byte) ([]byte, bool) {
+	for end := len(section); end >= len(fragment); end-- {
+		if end < len(section) && !isHTMLWhitespace(section[end]) {
+			return nil, false
+		}
+		if bytes.Equal(section[end-len(fragment):end], fragment) {
+			return section[:end-len(fragment)], true
+		}
+	}
+	return nil, false
+}
+
+func isHTMLWhitespace(value byte) bool {
+	return value == ' ' || value == '\t' || value == '\n' || value == '\r'
 }

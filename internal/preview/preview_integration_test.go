@@ -123,6 +123,7 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem and HTTP integration test")
 	}
+
 	site := t.TempDir()
 	writeSource(t, site, "cress.toml", "[site]\nhost = 'https://example.org'\npath = '/company/'")
 	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nOriginal")
@@ -195,6 +196,43 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	}
 	stopSecond()
 	stopFirst()
+}
+
+func TestPreviewSnippetsRequireOptIn(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "cress.toml", `[snippets]
+head = ["snippets/head.html"]
+body_end = ["snippets/end.html"]
+`)
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nWelcome")
+	writeSource(t, site, "snippets/head.html", `<meta name="preview-snippet">`)
+	writeSource(t, site, "snippets/end.html", `<script>finish()</script>`)
+
+	options := Options{Directory: site, Version: "dev", Port: 0}
+	without, output, _, stopWithout := startTestPreview(t, options, generator.BuildPreview)
+	if !strings.Contains(output.snapshot(), "snippets excluded") {
+		t.Fatal("default preview did not report snippets as excluded")
+	}
+	_, body := getPage(t, without+"/")
+	if strings.Contains(body, "preview-snippet") || strings.Contains(body, "finish()") {
+		t.Fatalf("default preview included snippets: %s", body)
+	}
+
+	options.IncludeSnippets = true
+	with, outputWith, _, stopWith := startTestPreview(t, options, generator.BuildPreview)
+	if !strings.Contains(outputWith.snapshot(), "snippets included") {
+		t.Fatal("opt-in preview did not report snippets as included")
+	}
+	_, body = getPage(t, with+"/")
+	if !strings.Contains(body, `<meta name="preview-snippet">`) ||
+		!strings.Contains(body, "<script>finish()</script>") {
+		t.Fatalf("opt-in preview omitted snippets: %s", body)
+	}
+	stopWith()
+	stopWithout()
 }
 
 func awaitBody(t *testing.T, address, want string) {

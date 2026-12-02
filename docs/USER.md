@@ -79,6 +79,21 @@ Open `cress.toml`. Every setting has a comment explaining what it does.
   canonical URLs, link previews, structured data, feeds, or a sitemap.
 - Describe who is behind the site in `[profile]`, such as your address and
   opening hours. Search engines can then show them in their results.
+- Add trusted local HTML fragments in `[snippets]` when a site integration
+  requires custom markup. Store the files outside `static/`, `themes/`,
+  `public/`, and `.cress/`, such as in `snippets/`, and list them in `head` or
+  `body_end` order. Cress inserts the fragments as written. They are not
+  published as separate files.
+
+  ```toml
+  [snippets]
+  head = ["snippets/consent.html", "snippets/analytics-head.html"]
+  body_end = ["snippets/analytics-footer.html"]
+  ```
+
+  Snippets are trusted HTML. Cress does not run them during generation, but a
+  visitor's browser may run scripts or contact services when loading the
+  generated site.
 
 ## Preview your changes
 
@@ -96,6 +111,13 @@ To see draft pages too, stop preview with Ctrl-C and run:
 cress site preview --drafts --port 0
 ```
 
+Preview omits configured snippets by default. To include them, run:
+
+```sh
+cress site preview --include-snippets --port 0
+```
+
+Only include snippets when you want preview visitors' browsers to run them.
 Preview never touches your published output.
 
 ## Build and publish

@@ -70,7 +70,8 @@ per_page = 0
 			Syntax: page.Syntax{Highlight: true},
 		},
 		Description: "Shared description", Host: "https://example.org:8443",
-		Image: &page.Image{URL: "/company/team.jpg", Canonical: "https://example.org:8443/company/team.jpg", Alt: "Our team"},
+		Image:           &page.Image{URL: "/company/team.jpg", Canonical: "https://example.org:8443/company/team.jpg", Alt: "Our team"},
+		IncludeSnippets: true,
 	}
 	if !reflect.DeepEqual(config, want) {
 		t.Fatalf("config = %#v, want %#v", config, want)
@@ -79,7 +80,10 @@ per_page = 0
 
 func TestConfigDefaults(t *testing.T) {
 	config := defaultConfig(t)
-	want := content.Config{Site: page.Site{Language: "en", URL: "/", Syntax: page.Syntax{Highlight: true}}, ListPerPage: 10}
+	want := content.Config{
+		Site:        page.Site{Language: "en", URL: "/", Syntax: page.Syntax{Highlight: true}},
+		ListPerPage: 10, IncludeSnippets: true,
+	}
 	if !reflect.DeepEqual(config, want) {
 		t.Fatalf("config = %#v, want %#v", config, want)
 	}
@@ -103,6 +107,24 @@ body = "static/fonts/poppins.woff2"
 	}
 	if !reflect.DeepEqual(config.FontSources, want) {
 		t.Fatalf("font sources = %+v, want %+v", config.FontSources, want)
+	}
+}
+
+func TestSnippetSources(t *testing.T) {
+	config, warnings, err := content.ParseConfig([]byte(`
+[snippets]
+head = ["snippets/consent.html", "snippets/analytics-head.html"]
+body_end = ["snippets/analytics-footer.html"]
+`))
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("configuration failed: %v, %v", err, warnings)
+	}
+	want := content.SnippetSources{
+		Head:    []string{"snippets/consent.html", "snippets/analytics-head.html"},
+		BodyEnd: []string{"snippets/analytics-footer.html"},
+	}
+	if !reflect.DeepEqual(config.SnippetSources, want) {
+		t.Fatalf("snippet sources = %+v, want %+v", config.SnippetSources, want)
 	}
 }
 
@@ -182,6 +204,11 @@ func TestInvalidConfig(t *testing.T) {
 		{"[brand.fonts]\nbody = 'static/fonts/../body.woff2'", "brand.fonts.body must be a site-root-relative .woff2 path under static/fonts/"},
 		{"[brand.fonts]\nbody = 'static/fonts/body.ttf'", "brand.fonts.body must be a site-root-relative .woff2 path under static/fonts/"},
 		{"[brand.fonts]\nbody = 1", "brand.fonts.body must be a string"},
+		{"[snippets]\nhead = 'snippets/head.html'", "snippets.head must be an array of site-root-relative paths"},
+		{"[snippets]\nhead = [1]", "snippets.head[0] must be a path string"},
+		{"[snippets]\nhead = ['../head.html']", "snippets.head[0]"},
+		{"[snippets]\nhead = ['/head.html']", "snippets.head[0]"},
+		{"[snippets]\nhead = ['static/head.html']", "snippets.head[0]"},
 		{"[site.image]\nsrc = ''\ncaption = false", "site.image.caption"},
 		{"[site.image]\nsrc = ''\ncaption = '[Credit](relative.md)'", "site.image.caption"},
 		{"[site", "parse configuration"},

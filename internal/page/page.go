@@ -53,6 +53,14 @@ type Site struct {
 	Custom     map[string]any
 	Brand      Brand
 	Syntax     Syntax
+	Snippets   Snippets
+}
+
+// Snippets contains trusted publisher HTML fragments for the document head
+// and the end of the body.
+type Snippets struct {
+	Head    []template.HTML
+	BodyEnd []template.HTML
 }
 
 // Syntax holds prepared syntax-presentation settings.

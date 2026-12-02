@@ -39,6 +39,50 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestRenderSiteSnippets(t *testing.T) {
+	renderer, err := NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{
+			Snippets: page.Snippets{
+				Head:    []template.HTML{"<meta name=\"first\">", "<meta name=\"second\">"},
+				BodyEnd: []template.HTML{"<script>finish()</script>\n"},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(output)
+	headEnd := strings.Index(html, "</head>")
+	bodyEnd := strings.Index(html, "</body>")
+	firstHead := strings.Index(html, `<meta name="first">`)
+	secondHead := strings.Index(html, `<meta name="second">`)
+	endSnippet := strings.Index(html, "<script>finish()</script>")
+	if firstHead < 0 || secondHead <= firstHead || secondHead >= headEnd ||
+		endSnippet < 0 || endSnippet >= bodyEnd || strings.TrimSpace(html[endSnippet+len("<script>finish()</script>\n"):bodyEnd]) != "" {
+		t.Fatalf("snippets were not rendered at their ordered positions:\n%s", html)
+	}
+}
+
+func TestRenderRequiresSnippetPlacement(t *testing.T) {
+	renderer := &Renderer{
+		template:  template.Must(template.New("page.gohtml").Parse("<html><head></head><body></body></html>")),
+		themeName: "broken-theme",
+	}
+	_, err := renderer.Render(page.Page{
+		Type: page.Ordinary,
+		Site: page.Site{Snippets: page.Snippets{Head: []template.HTML{"<meta name=\"missing\">"}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "broken-theme") ||
+		!strings.Contains(err.Error(), "inside <head>") {
+		t.Fatalf("placement error = %v", err)
+	}
+}
+
 func TestRenderNotFound(t *testing.T) {
 	renderer, err := NewRenderer()
 	if err != nil {

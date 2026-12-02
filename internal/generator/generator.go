@@ -43,11 +43,12 @@ func BuildVersion(ctx context.Context, directory, version string) (result Result
 	return generate(ctx, buildRequest{site: site, version: version, writer: writer})
 }
 
-// PreviewRequest fixes the target and draft visibility for one session.
+// PreviewRequest fixes the target and preview content visibility for one session.
 type PreviewRequest struct {
-	Version string
-	Drafts  bool
-	Session *output.Session
+	Version         string
+	Drafts          bool
+	IncludeSnippets bool
+	Session         *output.Session
 }
 
 // BuildPreview uses the normal pipeline without touching deployable output.
@@ -55,7 +56,8 @@ func BuildPreview(ctx context.Context, request PreviewRequest) (result Result, b
 	token, err := request.Session.Attempt(ctx, func(writer *output.Writer) error {
 		var err error
 		result, err = generate(ctx, buildRequest{
-			site: request.Session.Site(), version: request.Version, drafts: request.Drafts, writer: writer,
+			site: request.Session.Site(), version: request.Version, drafts: request.Drafts,
+			includeSnippets: request.IncludeSnippets, preview: true, writer: writer,
 		})
 		return err
 	})
@@ -64,10 +66,12 @@ func BuildPreview(ctx context.Context, request PreviewRequest) (result Result, b
 }
 
 type buildRequest struct {
-	site    string
-	version string
-	drafts  bool
-	writer  *output.Writer
+	site            string
+	version         string
+	drafts          bool
+	includeSnippets bool
+	preview         bool
+	writer          *output.Writer
 }
 
 func generate(ctx context.Context, request buildRequest) (result Result, buildErr error) {
@@ -78,6 +82,9 @@ func generate(ctx context.Context, request buildRequest) (result Result, buildEr
 		return result, err
 	}
 	config.IncludeDrafts = request.drafts
+	if request.preview {
+		config.IncludeSnippets = request.includeSnippets
+	}
 	result.Prefix = config.Site.URL
 	prepared, warnings, err := content.Load(ctx, site, config)
 	result.Warnings = append(result.Warnings, warnings...)
@@ -109,7 +116,7 @@ func generate(ctx context.Context, request buildRequest) (result Result, buildEr
 			Path: item.Destination, Source: item.Source, Data: rendered,
 		})
 	}
-	notFound, err := renderer.RenderNotFound(config.Site)
+	notFound, err := renderer.RenderNotFound(prepared.Site)
 	if err != nil {
 		return result, fmt.Errorf("render not-found page: %w", err)
 	}

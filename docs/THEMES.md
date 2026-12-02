@@ -168,6 +168,7 @@ most:
 | `.Site.Navigation.Main`, `.Footer` | Ordered links with `Label` and `URL`. |
 | `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and `Fonts` with prepared heading and body URLs. |
 | `.Site.Syntax.Highlight` | Whether syntax coloring is on. |
+| `.Site.Snippets.Head`, `.BodyEnd` | Trusted HTML fragments, in configured order. |
 | `.Site.Custom` | Free-form data from `[theme.custom]`. |
 
 Templates receive prepared values:
@@ -189,6 +190,12 @@ Templates receive prepared values:
   the head, so feed readers find it.
 - `.Body` is HTML. Everything else is plain text and gets escaped.
   Never turn other values into trusted HTML.
+- Render `.Site.Snippets.Head` inside `<head>` and `.Site.Snippets.BodyEnd`
+  immediately before `</body>`. Use the shared document templates or preserve
+  those positions in your own layout. Cress fails a build if configured
+  fragments are missing, out of order, or in the wrong section.
+- Snippets are trusted publisher HTML. The renderer does not sanitize or
+  execute them. Visitors' browsers may run scripts or contact services.
 - Cress doesn't measure images. To avoid layout
   shifts, give cropped images a fixed shape in CSS. Let uncropped images keep
   their proportions.

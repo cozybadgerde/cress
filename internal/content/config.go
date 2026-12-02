@@ -18,15 +18,17 @@ import (
 
 // Config contains parsed site settings and shared presentation data.
 type Config struct {
-	Site          page.Site
-	FontSources   FontSources
-	Description   string
-	Image         *page.Image
-	Profile       map[string]any
-	ListPerPage   int
-	Host          string
-	Theme         string
-	IncludeDrafts bool
+	Site            page.Site
+	FontSources     FontSources
+	SnippetSources  SnippetSources
+	Description     string
+	Image           *page.Image
+	Profile         map[string]any
+	ListPerPage     int
+	Host            string
+	Theme           string
+	IncludeDrafts   bool
+	IncludeSnippets bool
 }
 
 // FontSources contains site-root-relative local font paths from site config.
@@ -35,9 +37,18 @@ type FontSources struct {
 	Body    string
 }
 
+// SnippetSources contains site-root-relative trusted HTML fragment paths.
+type SnippetSources struct {
+	Head    []string
+	BodyEnd []string
+}
+
 // ParseConfig validates TOML site configuration and resolves shared URLs.
 func ParseConfig(source []byte) (Config, []string, error) {
-	config := Config{Site: page.Site{Language: "en", URL: "/", Syntax: page.Syntax{Highlight: true}}, ListPerPage: 10}
+	config := Config{
+		Site:        page.Site{Language: "en", URL: "/", Syntax: page.Syntax{Highlight: true}},
+		ListPerPage: 10, IncludeSnippets: true,
+	}
 	var warnings []string
 	if !utf8.Valid(source) {
 		return config, warnings, fmt.Errorf("cress.toml: configuration must be UTF-8")
@@ -47,7 +58,7 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, fmt.Errorf("cress.toml: parse configuration: %w", err)
 	}
 	input := fields{values: values, source: "cress.toml", kind: "configuration", warnings: &warnings}
-	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list")
+	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets")
 	site, err := input.readTable("site")
 	if err != nil {
 		return config, warnings, err
@@ -131,6 +142,10 @@ func ParseConfig(source []byte) (Config, []string, error) {
 	}
 	list.warnUnknown("per_page")
 	config.ListPerPage, err = list.readPerPage(config.ListPerPage)
+	if err != nil {
+		return config, warnings, err
+	}
+	config.SnippetSources, err = input.readSnippets()
 	if err != nil {
 		return config, warnings, err
 	}

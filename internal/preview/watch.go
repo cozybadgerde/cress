@@ -5,18 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/cozybadgerde/cress/internal/content"
 )
 
 type sourceWatcher struct {
-	watcher *fsnotify.Watcher
-	site    string
-	changes chan struct{}
-	errors  chan error
-	done    chan struct{}
+	watcher            *fsnotify.Watcher
+	site               string
+	changes            chan struct{}
+	errors             chan error
+	done               chan struct{}
+	snippetSources     []string
+	snippetDirectories map[string]bool
 }
 
 func watchesSource(relative string) bool {
@@ -40,10 +45,19 @@ func newSourceWatcher(site string) (*sourceWatcher, error) {
 		watcher: watcher, site: site, changes: make(chan struct{}, 1),
 		errors: make(chan error, 1), done: make(chan struct{}),
 	}
+	source.refreshSnippetSources()
 	if err := source.syncDirectories(); err != nil {
 		return nil, errors.Join(err, watcher.Close())
 	}
 	return source, nil
+}
+
+func (source *sourceWatcher) refreshSnippetSources() {
+	config, _, err := content.LoadConfig(context.Background(), source.site)
+	if err != nil {
+		return
+	}
+	source.snippetSources = append(config.SnippetSources.Head, config.SnippetSources.BodyEnd...)
 }
 
 func (source *sourceWatcher) syncDirectories() error {
@@ -65,6 +79,25 @@ func (source *sourceWatcher) syncDirectories() error {
 			return fmt.Errorf("enumerate source watches: %w", err)
 		}
 	}
+	snippetDirectories := make(map[string]bool)
+	for _, snippet := range source.snippetSources {
+		for directory := filepath.ToSlash(filepath.Dir(filepath.FromSlash(snippet))); directory != "."; directory = filepath.ToSlash(filepath.Dir(directory)) {
+			name := filepath.Join(source.site, filepath.FromSlash(directory))
+			info, err := os.Lstat(name)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("inspect snippet watch directory %s: %w", name, err)
+			}
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				break
+			}
+			wanted[name] = true
+			snippetDirectories[directory] = true
+		}
+	}
+	source.snippetDirectories = snippetDirectories
 	current := make(map[string]bool)
 	for _, name := range source.watcher.WatchList() {
 		current[name] = true
@@ -82,6 +115,18 @@ func (source *sourceWatcher) syncDirectories() error {
 		}
 	}
 	return nil
+}
+
+func (source *sourceWatcher) watchesSource(relative string) bool {
+	if watchesSource(relative) {
+		return true
+	}
+	for _, snippet := range source.snippetSources {
+		if relative == snippet || strings.HasPrefix(snippet, relative+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func (source *sourceWatcher) run(ctx context.Context) {
@@ -104,8 +149,16 @@ func (source *sourceWatcher) run(ctx context.Context) {
 				source.errors <- fmt.Errorf("site directory moved or removed")
 				return
 			}
-			if !watchesSource(filepath.ToSlash(relative)) {
+			relative = filepath.ToSlash(relative)
+			if !source.watchesSource(relative) {
 				continue
+			}
+			if relative == "cress.toml" {
+				source.refreshSnippetSources()
+				if err := source.syncDirectories(); err != nil {
+					source.errors <- err
+					return
+				}
 			}
 			if event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename) {
 				if err := source.syncDirectories(); err != nil {

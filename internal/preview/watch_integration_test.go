@@ -2,6 +2,8 @@ package preview
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -10,6 +12,7 @@ func TestWatchingIgnoresOutputAndKeepsSourceEvents(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping native filesystem event integration test")
 	}
+
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
 	watcher, err := newSourceWatcher(site)
@@ -40,5 +43,52 @@ func TestWatchingIgnoresOutputAndKeepsSourceEvents(t *testing.T) {
 		t.Fatal(err)
 	case <-time.After(testTimeout):
 		t.Fatal("new nested source did not trigger a rebuild")
+	}
+}
+
+func TestWatchingConfiguredSnippetDirectories_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping native filesystem event integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "cress.toml", "[snippets]\nhead = ['outside/nested/head.html']")
+	writeSource(t, site, "outside/nested/head.html", "initial")
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go watcher.run(ctx)
+	defer func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	writeSource(t, site, "outside/nested/head.html", "updated")
+	waitForChange(t, watcher)
+
+	writeSource(t, site, "cress.toml", "[snippets]\nhead = ['new/place/head.html']")
+	waitForChange(t, watcher)
+	if err := os.Mkdir(filepath.Join(site, "new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	waitForChange(t, watcher)
+	if err := os.Mkdir(filepath.Join(site, "new", "place"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	waitForChange(t, watcher)
+	writeSource(t, site, "new/place/head.html", "new source")
+	waitForChange(t, watcher)
+}
+
+func waitForChange(t *testing.T, watcher *sourceWatcher) {
+	t.Helper()
+	select {
+	case <-watcher.changes:
+	case err := <-watcher.errors:
+		t.Fatal(err)
+	case <-time.After(testTimeout):
+		t.Fatal("configured snippet edit did not trigger a rebuild")
 	}
 }

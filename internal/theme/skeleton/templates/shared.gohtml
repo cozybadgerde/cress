@@ -36,6 +36,7 @@
     .table-wrapper .align-center { text-align: center; }
     .table-wrapper .align-right { text-align: right; }
   </style>
+  {{range .Site.Snippets.Head}}{{.}}{{end}}
 </head>
 <body>
   {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo}}
@@ -67,6 +68,7 @@
     {{with .Site.Copyright}}<p>{{.}}</p>{{end}}
   </footer>
   {{end}}
+  {{range .Site.Snippets.BodyEnd}}{{.}}{{end}}
 </body>
 </html>
 {{end}}
