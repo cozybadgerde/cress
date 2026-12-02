@@ -41,10 +41,11 @@ func TestBuildListsAndPublication(t *testing.T) {
 				"content/contact.md":                 "+++\ntitle = 'Contact'\n+++",
 			})
 			result, err := generator.Build(context.Background(), site)
-			if err != nil || result.Pages != 12 || len(result.Warnings) != 2 ||
+			if err != nil || result.Pages != 12 || len(result.Warnings) != 3 ||
 				!strings.Contains(result.Warnings[0], "content/blog/undated.md: missing published_at; omitted from the feed of content/blog/alphabetical/index.md") ||
 				!strings.Contains(result.Warnings[1], "content/blog/undated.md") ||
-				!strings.Contains(result.Warnings[1], "content/blog/list.md") {
+				!strings.Contains(result.Warnings[1], "content/blog/list.md") ||
+				!strings.Contains(result.Warnings[2], "development runtime") {
 				t.Fatalf("result = %+v, error = %v", result, err)
 			}
 			read := func(name string) string {
@@ -188,7 +189,8 @@ func TestBuildPublicationWithoutOrigin(t *testing.T) {
 		"content/about.md": "+++\ntitle = 'About'\n+++",
 	})
 	result, err := generator.Build(context.Background(), site)
-	if err != nil || len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "site.host") {
+	if err != nil || len(result.Warnings) != 2 || !strings.Contains(result.Warnings[0], "site.host") ||
+		!strings.Contains(result.Warnings[1], "development runtime") {
 		t.Fatalf("result = %+v, error = %v", result, err)
 	}
 	home, err := os.ReadFile(filepath.Join(site, "public", "index.html"))

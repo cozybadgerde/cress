@@ -24,6 +24,13 @@ const DefaultName = "poppy"
 // IsBuiltin reports which complete themes ship with the executable.
 func IsBuiltin(name string) bool { return name == "poppy" || name == "clover" || name == "anemone" }
 
+var requiredTemplateNames = [...]string{"page.gohtml", "landing.gohtml", "list.gohtml", "404.gohtml"}
+
+// RequiredTemplateNames returns a copy of the required page template names.
+func RequiredTemplateNames() []string {
+	return append([]string(nil), requiredTemplateNames[:]...)
+}
+
 // Request selects a package and prepares its language and deployment URLs.
 type Request struct {
 	Site     string
@@ -61,7 +68,7 @@ func Skeleton() (Package, error) {
 	return pkg, err
 }
 
-// Load resolves a complete local package without merging or invalid-source fallback.
+// Load resolves a complete theme package without merging or invalid-source fallback.
 func Load(ctx context.Context, request Request) (pkg Package, warnings []string, loadErr error) {
 	if request.Name == "" {
 		request.Name = DefaultName
@@ -74,18 +81,20 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 		return pkg, nil, fmt.Errorf("open site for theme: %w", err)
 	}
 	defer func() { loadErr = errors.Join(loadErr, root.Close()) }()
+	var source fs.FS
+	embeddedTheme := false
 	for _, name := range []string{"themes", path.Join("themes", request.Name)} {
 		info, err := root.Lstat(name)
 		if errors.Is(err, fs.ErrNotExist) {
 			if !IsBuiltin(request.Name) {
 				return pkg, nil, fmt.Errorf("theme %q is absent locally and no built-in theme has that name", request.Name)
 			}
-			source, err := fs.Sub(embedded, "builtin/"+request.Name)
+			source, err = fs.Sub(embedded, "builtin/"+request.Name)
 			if err != nil {
 				return pkg, nil, err
 			}
-			pkg, warnings, err = loadPackage(ctx, source, request)
-			return pkg, warnings, err
+			embeddedTheme = true
+			break
 		}
 		if err != nil {
 			return pkg, nil, fmt.Errorf("inspect %s: %w", name, err)
@@ -94,12 +103,17 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 			return pkg, nil, fmt.Errorf("%s must be a real directory, not a symlink or file", name)
 		}
 	}
-	source, err := fs.Sub(root.FS(), path.Join("themes", request.Name))
-	if err != nil {
-		return pkg, nil, fmt.Errorf("open theme %s: %w", request.Name, err)
+	if source == nil {
+		source, err = fs.Sub(root.FS(), path.Join("themes", request.Name))
+		if err != nil {
+			return pkg, nil, fmt.Errorf("open theme %s: %w", request.Name, err)
+		}
 	}
 	pkg, warnings, err = loadPackage(ctx, source, request)
 	if err != nil {
+		if embeddedTheme {
+			return pkg, warnings, err
+		}
 		return pkg, warnings, fmt.Errorf("theme %s: %w", request.Name, err)
 	}
 	diagnostics, err := CheckCompatibility(pkg.Manifest, request.Version)
@@ -172,7 +186,7 @@ func loadPackage(ctx context.Context, source fs.FS, request Request) (Package, [
 			})
 		}
 	}
-	for _, name := range []string{"page.gohtml", "landing.gohtml", "list.gohtml", "404.gohtml"} {
+	for _, name := range RequiredTemplateNames() {
 		if _, exists := pkg.Templates[name]; !exists {
 			return pkg, warnings, fmt.Errorf("missing required templates/%s", name)
 		}

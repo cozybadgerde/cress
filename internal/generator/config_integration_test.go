@@ -50,7 +50,8 @@ private = "not raw configuration for templates"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Pages != 6 || len(result.Warnings) != 0 {
+	if result.Pages != 6 || len(result.Warnings) != 1 ||
+		!strings.Contains(result.Warnings[0], "development runtime") {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 	readPage := func(name string) string {
@@ -139,11 +140,12 @@ func TestBuildWarningsIncludeConfigurationAndPages(t *testing.T) {
 		"content/index.md": "+++\ntitle = 'Home'\nunknown = 'warning'\n+++\nBody",
 	})
 	result, err := generator.Build(context.Background(), site)
-	if err != nil || result.Pages != 2 || len(result.Warnings) != 3 {
+	if err != nil || result.Pages != 2 || len(result.Warnings) != 4 {
 		t.Fatalf("result = %+v, error = %v", result, err)
 	}
 	if !strings.Contains(result.Warnings[0], "cress.toml:") ||
-		!strings.Contains(result.Warnings[1], "content/index.md:") {
+		!strings.Contains(result.Warnings[1], "content/index.md:") ||
+		!strings.Contains(result.Warnings[3], "development runtime") {
 		t.Fatalf("warning sources missing: %v", result.Warnings)
 	}
 }

@@ -6,7 +6,40 @@ import (
 	"testing"
 
 	"github.com/cozybadgerde/cress/internal/page"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
+
+func TestNewPackageRendererRequiresNonemptyTemplates(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		mutate func(map[string]string)
+	}{
+		{
+			name: "missing",
+			mutate: func(templates map[string]string) {
+				delete(templates, "page.gohtml")
+			},
+		},
+		{
+			name: "empty",
+			mutate: func(templates map[string]string) {
+				templates["page.gohtml"] = " \n "
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pkg, err := theme.Skeleton()
+			if err != nil {
+				t.Fatal(err)
+			}
+			test.mutate(pkg.Templates)
+			if _, err := NewPackageRenderer(pkg); err == nil ||
+				!strings.Contains(err.Error(), "required template page.gohtml") {
+				t.Fatalf("invalid required template accepted: %v", err)
+			}
+		})
+	}
+}
 
 func TestRender(t *testing.T) {
 	renderer, err := NewRenderer()

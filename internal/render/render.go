@@ -38,7 +38,7 @@ func NewPackageRenderer(pkg theme.Package) (*Renderer, error) {
 			return nil, fmt.Errorf("parse theme %s template %s: %w", pkg.Manifest.Name, name, err)
 		}
 	}
-	for _, name := range []string{"page.gohtml", "landing.gohtml", "list.gohtml", "404.gohtml"} {
+	for _, name := range theme.RequiredTemplateNames() {
 		entry := parsed.Lookup(name)
 		if entry == nil || entry.Tree == nil || strings.TrimSpace(entry.Tree.Root.String()) == "" {
 			return nil, fmt.Errorf("theme %s: required template %s is missing or empty", pkg.Manifest.Name, name)

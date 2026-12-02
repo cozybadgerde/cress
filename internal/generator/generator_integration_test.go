@@ -53,8 +53,9 @@ func TestBuildSite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Pages != 4 || len(result.Warnings) != 2 ||
-		!strings.Contains(result.Warnings[0], `unknown frontmatter field "extra"`) {
+	if result.Pages != 4 || len(result.Warnings) != 3 ||
+		!strings.Contains(result.Warnings[0], `unknown frontmatter field "extra"`) ||
+		!strings.Contains(result.Warnings[2], "development runtime") {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 	var published []string
