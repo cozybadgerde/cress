@@ -51,6 +51,18 @@ type PreviewRequest struct {
 	Session         *output.Session
 }
 
+// PreviewSnippetSources returns configured snippet paths for preview watching.
+func PreviewSnippetSources(ctx context.Context, site string) ([]string, error) {
+	config, _, err := content.LoadConfig(ctx, site)
+	if err != nil {
+		return nil, err
+	}
+	sources := make([]string, 0, len(config.SnippetSources.Head)+len(config.SnippetSources.BodyEnd))
+	sources = append(sources, config.SnippetSources.Head...)
+	sources = append(sources, config.SnippetSources.BodyEnd...)
+	return sources, nil
+}
+
 // BuildPreview uses the normal pipeline without touching deployable output.
 func BuildPreview(ctx context.Context, request PreviewRequest) (result Result, buildErr error) {
 	token, err := request.Session.Attempt(ctx, func(writer *output.Writer) error {

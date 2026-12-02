@@ -222,7 +222,7 @@ body_end = ["snippets/end.html"]
 	}
 
 	options.IncludeSnippets = true
-	with, outputWith, _, stopWith := startTestPreview(t, options, generator.BuildPreview)
+	with, outputWith, errorsWith, stopWith := startTestPreview(t, options, generator.BuildPreview)
 	if !strings.Contains(outputWith.snapshot(), "snippets included") {
 		t.Fatal("opt-in preview did not report snippets as included")
 	}
@@ -230,6 +230,27 @@ body_end = ["snippets/end.html"]
 	if !strings.Contains(body, `<meta name="preview-snippet">`) ||
 		!strings.Contains(body, "<script>finish()</script>") {
 		t.Fatalf("opt-in preview omitted snippets: %s", body)
+	}
+
+	writeSource(t, site, "snippets/replacement.html", `<meta name="replacement-snippet">`)
+	writeSource(t, site, "cress.toml", "[snippets]\nhead = [1]")
+	waitFor(t, errorsWith, "rebuild failed")
+	if !strings.Contains(errorsWith.snapshot(), "snippets.head[0]") {
+		t.Fatalf("rebuild did not report invalid configuration: %s", errorsWith.snapshot())
+	}
+	_, body = getPage(t, with+"/")
+	if !strings.Contains(body, `name="preview-snippet"`) {
+		t.Fatalf("invalid configuration replaced verified output: %s", body)
+	}
+
+	writeSource(t, site, "cress.toml", `[snippets]
+head = ["snippets/replacement.html"]
+body_end = ["snippets/end.html"]
+`)
+	awaitBody(t, with+"/", "replacement-snippet")
+	_, body = getPage(t, with+"/")
+	if strings.Contains(body, "preview-snippet") {
+		t.Fatalf("corrected configuration retained the old snippet: %s", body)
 	}
 	stopWith()
 	stopWithout()

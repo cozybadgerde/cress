@@ -11,7 +11,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	"github.com/cozybadgerde/cress/internal/content"
+	"github.com/cozybadgerde/cress/internal/generator"
 )
 
 type sourceWatcher struct {
@@ -45,19 +45,23 @@ func newSourceWatcher(site string) (*sourceWatcher, error) {
 		watcher: watcher, site: site, changes: make(chan struct{}, 1),
 		errors: make(chan error, 1), done: make(chan struct{}),
 	}
-	source.refreshSnippetSources()
+	if err := source.refreshSnippetSources(context.Background()); err != nil {
+		// The initial build reports invalid configuration; no paths are valid yet.
+		source.snippetSources = nil
+	}
 	if err := source.syncDirectories(); err != nil {
 		return nil, errors.Join(err, watcher.Close())
 	}
 	return source, nil
 }
 
-func (source *sourceWatcher) refreshSnippetSources() {
-	config, _, err := content.LoadConfig(context.Background(), source.site)
+func (source *sourceWatcher) refreshSnippetSources(ctx context.Context) error {
+	snippets, err := generator.PreviewSnippetSources(ctx, source.site)
 	if err != nil {
-		return
+		return err
 	}
-	source.snippetSources = append(config.SnippetSources.Head, config.SnippetSources.BodyEnd...)
+	source.snippetSources = snippets
+	return nil
 }
 
 func (source *sourceWatcher) syncDirectories() error {
@@ -154,10 +158,12 @@ func (source *sourceWatcher) run(ctx context.Context) {
 				continue
 			}
 			if relative == "cress.toml" {
-				source.refreshSnippetSources()
-				if err := source.syncDirectories(); err != nil {
-					source.errors <- err
-					return
+				// The rebuild reports parse errors; a failed refresh preserves prior paths.
+				if err := source.refreshSnippetSources(ctx); err == nil {
+					if err := source.syncDirectories(); err != nil {
+						source.errors <- err
+						return
+					}
 				}
 			}
 			if event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename) {

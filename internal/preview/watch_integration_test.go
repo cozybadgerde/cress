@@ -68,6 +68,12 @@ func TestWatchingConfiguredSnippetDirectories_integration(t *testing.T) {
 	writeSource(t, site, "outside/nested/head.html", "updated")
 	waitForChange(t, watcher)
 
+	writeSource(t, site, "cress.toml", "[snippets]\nhead = [1]")
+	waitForChange(t, watcher)
+	if !watcher.snippetDirectories["outside/nested"] {
+		t.Fatal("invalid configuration discarded the last valid snippet watch")
+	}
+
 	writeSource(t, site, "cress.toml", "[snippets]\nhead = ['new/place/head.html']")
 	waitForChange(t, watcher)
 	if err := os.Mkdir(filepath.Join(site, "new"), 0o755); err != nil {
@@ -80,6 +86,9 @@ func TestWatchingConfiguredSnippetDirectories_integration(t *testing.T) {
 	waitForChange(t, watcher)
 	writeSource(t, site, "new/place/head.html", "new source")
 	waitForChange(t, watcher)
+	if watcher.snippetDirectories["outside/nested"] || !watcher.snippetDirectories["new/place"] {
+		t.Fatalf("corrected configuration did not replace snippet watches: %v", watcher.snippetDirectories)
+	}
 }
 
 func waitForChange(t *testing.T, watcher *sourceWatcher) {
