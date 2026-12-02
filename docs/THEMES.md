@@ -166,12 +166,15 @@ most:
 | `.Site.Language` | The site language, such as `en`. |
 | `.Site.URL` | The home page address. |
 | `.Site.Navigation.Main`, `.Footer` | Ordered links with `Label` and `URL`. |
-| `.Site.Brand` | Optional `Color`, `Favicon`, and `Logo`. |
+| `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and separate local font asset URLs for headings and body text. |
 | `.Site.Syntax.Highlight` | Whether syntax coloring is on. |
 | `.Site.Custom` | Free-form data from `[theme.custom]`. |
 
 Templates receive prepared values:
 
+- Brand font URLs are resolved for the configured deployment path. Apply each
+  font to its role and provide a readable fallback stack. Themes do not fetch
+  remote fonts.
 - URLs already include the prefix, dates are validated, and descriptions are
   inherited. Don't rebuild or reinterpret them.
 - Show `.Entries` in the given order. Entries have the same fields as pages,
