@@ -150,6 +150,48 @@ func TestPackageHelpersAndBoundaries(t *testing.T) {
 	}
 }
 
+func TestPreparePackageBuildsDeterministicContentsFromSnapshot(t *testing.T) {
+	request := Request{Name: "demo", Language: "en", Prefix: "/company/"}
+	files := themeFiles{
+		"theme.json":               []byte(validManifest),
+		"templates/page.gohtml":    []byte("Page"),
+		"templates/landing.gohtml": []byte("Landing"),
+		"templates/list.gohtml":    []byte("List"),
+		"templates/404.gohtml":     []byte("404"),
+		"public/z.css":             []byte("z"),
+		"public/a.css":             []byte("a"),
+		"locales/en.toml":          []byte("more = 'More'"),
+		"private/source.txt":       []byte("not published"),
+	}
+	pkg, warnings, err := preparePackage(files, request)
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("warnings=%v err=%v", warnings, err)
+	}
+	if len(pkg.Templates) != 4 || len(pkg.Assets) != 2 ||
+		pkg.Assets[0].Path != "themes/demo/a.css" || string(pkg.Assets[0].Data) != "a" ||
+		pkg.Assets[1].Path != "themes/demo/z.css" || string(pkg.Assets[1].Data) != "z" {
+		t.Fatalf("package contents are incomplete or unordered: %+v", pkg)
+	}
+	if value, err := pkg.AssetURL("a.css"); err != nil || value != "/company/themes/demo/a.css" {
+		t.Fatalf("asset URL=%q err=%v", value, err)
+	}
+}
+
+func TestPreparePackageRejectsSelectedNameMismatch(t *testing.T) {
+	request := Request{Name: "selected"}
+	files := themeFiles{
+		"theme.json":               []byte(strings.Replace(validManifest, `"demo"`, `"other"`, 1)),
+		"templates/page.gohtml":    []byte("Page"),
+		"templates/landing.gohtml": []byte("Landing"),
+		"templates/list.gohtml":    []byte("List"),
+		"templates/404.gohtml":     []byte("404"),
+	}
+	if _, _, err := preparePackage(files, request); err == nil ||
+		!strings.Contains(err.Error(), `does not match selected name "selected"`) {
+		t.Fatalf("selected-theme identity mismatch accepted: %v", err)
+	}
+}
+
 func TestPackageValidatesPrivateFilesWithoutReadingBodies(t *testing.T) {
 	files := fstest.MapFS{
 		"theme.json":               {Data: []byte(validManifest)},

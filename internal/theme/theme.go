@@ -6,13 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path"
 	"strings"
-	"unicode/utf8"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 //go:embed skeleton builtin
@@ -119,87 +115,6 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 	diagnostics, err := CheckCompatibility(pkg.Manifest, request.Version)
 	warnings = append(warnings, diagnostics...)
 	return pkg, warnings, err
-}
-
-func loadPackage(ctx context.Context, source fs.FS, request Request) (Package, []string, error) {
-	pkg := Package{
-		Templates: make(map[string]string), assetURLs: make(map[string]string),
-		language: request.Language, labels: make(map[string]string),
-	}
-	files := make(map[string][]byte)
-	if err := fs.WalkDir(source, ".", func(name string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return fmt.Errorf("read %s: %w", name, walkErr)
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if !entry.IsDir() && !entry.Type().IsRegular() {
-			return fmt.Errorf("%s must be a regular file, not a symlink or special file", name)
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		if name != "theme.json" &&
-			(!strings.HasPrefix(name, "templates/") || !strings.HasSuffix(name, ".gohtml")) &&
-			!strings.HasPrefix(name, "public/") && name != "locales/"+request.Language+".toml" {
-			file, err := source.Open(name)
-			if err != nil {
-				return fmt.Errorf("open %s: %w", name, err)
-			}
-			if err := file.Close(); err != nil {
-				return fmt.Errorf("close %s: %w", name, err)
-			}
-			return nil
-		}
-		data, err := fs.ReadFile(source, name)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", name, err)
-		}
-		files[name] = data
-		return nil
-	}); err != nil {
-		return pkg, nil, err
-	}
-	manifest, warnings, err := ParseManifest(files["theme.json"])
-	if err != nil {
-		return pkg, warnings, err
-	}
-	if request.Name != "" && manifest.Name != request.Name {
-		return pkg, warnings, fmt.Errorf("theme.json: name %q does not match selected name %q", manifest.Name, request.Name)
-	}
-	pkg.Manifest = manifest
-	for _, name := range sortedFiles(files) {
-		data := files[name]
-		if strings.HasPrefix(name, "templates/") && strings.HasSuffix(name, ".gohtml") {
-			if !utf8.Valid(data) {
-				return pkg, warnings, fmt.Errorf("%s must be UTF-8", name)
-			}
-			pkg.Templates[strings.TrimPrefix(name, "templates/")] = string(data)
-		}
-		if strings.HasPrefix(name, "public/") {
-			relative := strings.TrimPrefix(name, "public/")
-			destination := path.Join("themes", manifest.Name, relative)
-			pkg.assetURLs[relative] = strings.TrimSuffix(request.Prefix, "/") + (&url.URL{Path: "/" + destination}).EscapedPath()
-			pkg.Assets = append(pkg.Assets, Asset{
-				Source: "theme " + manifest.Name + "/" + name, Path: destination, Data: data,
-			})
-		}
-	}
-	for _, name := range RequiredTemplateNames() {
-		if _, exists := pkg.Templates[name]; !exists {
-			return pkg, warnings, fmt.Errorf("missing required templates/%s", name)
-		}
-	}
-	if data, exists := files["locales/"+request.Language+".toml"]; exists {
-		if !utf8.Valid(data) {
-			return pkg, warnings, fmt.Errorf("locale %s must be UTF-8", request.Language)
-		}
-		if err := toml.Unmarshal(data, &pkg.labels); err != nil {
-			return pkg, warnings, fmt.Errorf("parse locale %s as plain-text label map: %w", request.Language, err)
-		}
-	}
-	return pkg, warnings, nil
 }
 
 // AssetURL returns an existing public asset URL without exposing private sources.
