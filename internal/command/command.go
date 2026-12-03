@@ -17,6 +17,8 @@ import (
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
+const directoryArgsUsage = "[directory]"
+
 // Deps supplies version information and command output destinations.
 type Deps struct {
 	Version string
@@ -41,18 +43,18 @@ func NewCommand(deps Deps) *cli.Command {
 				Commands: []*cli.Command{
 					{
 						Name: "init", Usage: "Create a new sample site in a new or empty directory",
-						ArgsUsage: "[directory]", Action: initSite,
+						ArgsUsage: directoryArgsUsage, Action: initSite,
 						Flags: []cli.Flag{&cli.StringFlag{Name: "theme", Value: theme.DefaultName, Usage: "Built-in theme: poppy, clover, or anemone"}},
 					},
 					{
 						Name:      "build",
 						Usage:     "Build pages into public",
-						ArgsUsage: "[directory]",
+						ArgsUsage: directoryArgsUsage,
 						Action:    buildSite,
 					},
 					{
 						Name: "preview", Usage: "Watch and preview an isolated local site",
-						ArgsUsage: "[directory]", Action: previewSite,
+						ArgsUsage: directoryArgsUsage, Action: previewSite,
 						Flags: []cli.Flag{
 							&cli.BoolFlag{Name: "drafts", Usage: "Include drafts in this preview session"},
 							&cli.BoolFlag{Name: "include-snippets", Usage: "Include configured site snippets in this preview session"},
