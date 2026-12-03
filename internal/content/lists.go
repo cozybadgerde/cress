@@ -22,6 +22,8 @@ type listOptions struct {
 	perPage int
 }
 
+const listOrderPublishedAt = "published_at"
+
 func (input fields) readDate(key string) (string, error) {
 	value, exists := input.values[key]
 	if !exists {
@@ -56,7 +58,7 @@ func (input fields) readPerPage(fallback int) (int, error) {
 }
 
 func (input fields) readList(pageType page.Type, perPage int) (listOptions, error) {
-	options := listOptions{order: "published_at", perPage: perPage}
+	options := listOptions{order: listOrderPublishedAt, perPage: perPage}
 	if _, exists := input.values["list"]; exists && pageType != page.List {
 		return options, input.invalidField("list", "is only valid on list pages")
 	}
@@ -73,7 +75,7 @@ func (input fields) readList(pageType page.Type, perPage int) (listOptions, erro
 	if err != nil {
 		return options, err
 	}
-	if options.order != "published_at" && options.order != "title" {
+	if options.order != listOrderPublishedAt && options.order != "title" {
 		return options, list.invalidField("order", "must be published_at or title")
 	}
 	if value, exists := list.values["reverse"]; exists {
@@ -104,7 +106,7 @@ func prepareLists(pages []Page, config Config) ([]Page, []string) {
 				path.Dir(path.Dir(candidate.Destination)) != section {
 				continue
 			}
-			if list.list.order == "published_at" && candidate.Data.PublishedAt == "" {
+			if list.list.order == listOrderPublishedAt && candidate.Data.PublishedAt == "" {
 				warnings = append(warnings, candidate.Source+": missing published_at; omitted from chronological list "+list.Source)
 				continue
 			}
