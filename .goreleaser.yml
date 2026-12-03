@@ -46,7 +46,8 @@ sboms:
     cmd: sh
     args: &report-args
       - -c
-      - 'go-licenses report ../cmd/cress > "$document"'
+      # Restore GOROOT so go-licenses can recognize standard-library packages.
+      - 'GOROOT="$(go env GOROOT)" go-licenses report ../cmd/cress > "$document"'
     env:
       - GOOS=linux
       - GOARCH=amd64

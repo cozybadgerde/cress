@@ -58,9 +58,12 @@ mise run check
 mise run test:race
 mise run build
 mise run check:goreleaser
-mise exec -- goreleaser release --snapshot --clean --skip=publish,sign
+GORELEASER_CURRENT_TAG="$tag" mise exec -- goreleaser release --snapshot --clean --skip=publish,sign
 mise run test:release
 ```
+
+Pass the intended release tag so the snapshot uses that version as its base,
+not the latest existing tag.
 
 The snapshot replaces `dist/` and writes `bin/THIRD-PARTY-NOTICES.txt`. It
 does not tag, publish, or sign. The smoke test checks archive contents,
