@@ -57,84 +57,132 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 	if err != nil {
 		return err
 	}
-	session, warnings, err := output.NewSession(ctx, site)
-	for _, warning := range warnings {
-		if _, reportErr := fmt.Fprintln(options.Errors, "warning: "+warning); reportErr != nil {
-			if session != nil {
-				reportErr = errors.Join(reportErr, session.Close())
-			}
-			return errors.Join(err, reportErr)
-		}
-	}
+	runtime, err := startRuntime(ctx, options, build, site)
 	if err != nil {
 		return err
 	}
-	defer func() { runErr = errors.Join(runErr, session.Close()) }()
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		return fmt.Errorf("start source watching: %w", err)
-	}
-	watchCtx, cancelWatch := context.WithCancel(ctx)
-	go watcher.run(watchCtx)
+	defer func() { runErr = errors.Join(runErr, runtime.close()) }()
+	return runtime.serve(ctx)
+}
+
+type previewRuntime struct {
+	options     Options
+	session     *output.Session
+	watcher     *sourceWatcher
+	cancelWatch context.CancelFunc
+	listener    net.Listener
+	pages       *pageServer
+	server      *http.Server
+	served      chan error
+	address     string
+	mode        string
+	rebuilder   *rebuilder
+}
+
+func startRuntime(ctx context.Context, options Options, build buildFunc, site string) (_ *previewRuntime, startErr error) {
+	runtime := &previewRuntime{options: options}
 	defer func() {
-		cancelWatch()
-		runErr = errors.Join(runErr, watcher.close())
-	}()
-	listener, err := net.Listen("tcp4", net.JoinHostPort(loopbackHost, strconv.Itoa(options.Port)))
-	if err != nil {
-		return fmt.Errorf("listen for preview: %w", err)
-	}
-	pages := &pageServer{}
-	defer func() {
-		pages.mu.Lock()
-		defer pages.mu.Unlock()
-		if pages.root != nil {
-			runErr = errors.Join(runErr, pages.root.Close())
+		if startErr != nil {
+			startErr = errors.Join(startErr, runtime.close())
 		}
 	}()
+
+	session, warnings, err := output.NewSession(ctx, site)
+	runtime.session = session
+	if reportErr := reportWarnings(options.Errors, warnings); reportErr != nil {
+		return nil, errors.Join(err, reportErr)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	runtime.watcher, err = newSourceWatcher(site)
+	if err != nil {
+		return nil, fmt.Errorf("start source watching: %w", err)
+	}
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	runtime.cancelWatch = cancelWatch
+	go runtime.watcher.run(watchCtx)
+
+	runtime.listener, err = net.Listen("tcp4", net.JoinHostPort(loopbackHost, strconv.Itoa(options.Port)))
+	if err != nil {
+		return nil, fmt.Errorf("listen for preview: %w", err)
+	}
+	runtime.pages = &pageServer{}
 	request := generator.PreviewRequest{
 		Version: options.Version, Drafts: options.Drafts,
 		IncludeSnippets: options.IncludeSnippets, Session: session,
 	}
 	result, err := build(ctx, request)
 	if reportErr := reportWarnings(options.Errors, result.Warnings); reportErr != nil || err != nil {
-		return errors.Join(err, reportErr, listener.Close())
+		return nil, errors.Join(err, reportErr)
 	}
-	pages.root, err = os.OpenRoot(filepath.Join(session.Directory(), "public"))
+	runtime.pages.root, err = os.OpenRoot(filepath.Join(session.Directory(), "public"))
 	if err != nil {
-		return errors.Join(err, listener.Close())
+		return nil, err
 	}
-	pages.prefix = result.Prefix
-	server := &http.Server{Handler: pages, ReadHeaderTimeout: headerTimeout}
-	served := make(chan error, 1)
-	go func() { served <- server.Serve(listener) }()
-	defer func() {
+	runtime.pages.prefix = result.Prefix
+	runtime.server = &http.Server{Handler: runtime.pages, ReadHeaderTimeout: headerTimeout}
+	runtime.served = make(chan error, 1)
+	go func() { runtime.served <- runtime.server.Serve(runtime.listener) }()
+	runtime.address = "http://" + runtime.listener.Addr().String()
+	runtime.mode = "drafts excluded"
+	if options.Drafts {
+		runtime.mode = "drafts included"
+	}
+	if options.IncludeSnippets {
+		runtime.mode += ", snippets included"
+	} else {
+		runtime.mode += ", snippets excluded"
+	}
+	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n", runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
+		return nil, err
+	}
+	runtime.rebuilder = &rebuilder{
+		build: build, request: request, pages: runtime.pages,
+		directory: filepath.Join(session.Directory(), "public"), token: result.Token,
+	}
+	return runtime, nil
+}
+
+func (runtime *previewRuntime) close() error {
+	var closeErr error
+	if runtime.server != nil {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		shutdownErr := server.Shutdown(shutdownCtx)
+		shutdownErr := runtime.server.Shutdown(shutdownCtx)
+		cancel()
 		if shutdownErr != nil {
-			shutdownErr = errors.Join(shutdownErr, server.Close())
+			shutdownErr = errors.Join(shutdownErr, runtime.server.Close())
 		}
-		serveErr := <-served
+		serveErr := <-runtime.served
 		if errors.Is(serveErr, http.ErrServerClosed) {
 			serveErr = nil
 		}
-		runErr = errors.Join(runErr, shutdownErr, serveErr)
-	}()
-	address := "http://" + listener.Addr().String()
-	mode := "drafts excluded"
-	if options.Drafts {
-		mode = "drafts included"
+		closeErr = errors.Join(closeErr, shutdownErr, serveErr)
+	} else if runtime.listener != nil {
+		closeErr = errors.Join(closeErr, runtime.listener.Close())
 	}
-	if options.IncludeSnippets {
-		mode += ", snippets included"
-	} else {
-		mode += ", snippets excluded"
+	if runtime.pages != nil {
+		runtime.pages.mu.Lock()
+		if runtime.pages.root != nil {
+			closeErr = errors.Join(closeErr, runtime.pages.root.Close())
+			runtime.pages.root = nil
+		}
+		runtime.pages.mu.Unlock()
 	}
-	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n", address, pages.prefix, mode); err != nil {
-		return err
+	if runtime.cancelWatch != nil {
+		runtime.cancelWatch()
 	}
-	rebuilder := &rebuilder{build: build, request: request, pages: pages, directory: filepath.Join(session.Directory(), "public"), token: result.Token}
+	if runtime.watcher != nil {
+		closeErr = errors.Join(closeErr, runtime.watcher.close())
+	}
+	if runtime.session != nil {
+		closeErr = errors.Join(closeErr, runtime.session.Close())
+	}
+	return closeErr
+}
+
+func (runtime *previewRuntime) serve(ctx context.Context) error {
 	timer := time.NewTimer(debounceDelay)
 	timer.Stop()
 	defer timer.Stop()
@@ -143,27 +191,27 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 		select {
 		case <-ctx.Done():
 			return nil
-		case watchErr := <-watcher.errors:
+		case watchErr := <-runtime.watcher.errors:
 			return watchErr
-		case serveErr := <-served:
-			served <- serveErr
+		case serveErr := <-runtime.served:
+			runtime.served <- serveErr
 			return fmt.Errorf("preview server stopped unexpectedly: %w", serveErr)
-		case <-watcher.changes:
+		case <-runtime.watcher.changes:
 			timer.Reset(debounceDelay)
 			due = timer.C
 		case <-due:
 			due = nil
-			outcome := rebuilder.rebuild(ctx)
+			outcome := runtime.rebuilder.rebuild(ctx)
 			if outcome.stopped {
 				return outcome.err
 			}
 			next, buildErr := outcome.result, outcome.err
 			if outcome.prefixChanged {
-				if _, err := fmt.Fprintf(options.Output, "Preview URL changed: %s%s (%s).\n", address, pages.prefix, mode); err != nil {
+				if _, err := fmt.Fprintf(runtime.options.Output, "Preview URL changed: %s%s (%s).\n", runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
 					return errors.Join(buildErr, err)
 				}
 			}
-			if err := reportWarnings(options.Errors, next.Warnings); err != nil {
+			if err := reportWarnings(runtime.options.Errors, next.Warnings); err != nil {
 				return errors.Join(buildErr, err)
 			}
 			if buildErr != nil {
@@ -173,10 +221,10 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 					timer.Reset(retryDelay)
 					due = timer.C
 				}
-				if _, err := fmt.Fprintln(options.Errors, message+buildErr.Error()); err != nil {
+				if _, err := fmt.Fprintln(runtime.options.Errors, message+buildErr.Error()); err != nil {
 					return err
 				}
-			} else if _, err := fmt.Fprintf(options.Output, "Rebuilt %d page(s): %s%s (%s).\n", next.Pages, address, pages.prefix, mode); err != nil {
+			} else if _, err := fmt.Fprintf(runtime.options.Output, "Rebuilt %d page(s): %s%s (%s).\n", next.Pages, runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
 				return err
 			}
 		}

@@ -334,6 +334,26 @@ func TestStartupContentionAndOccupiedPort(t *testing.T) {
 	}
 }
 
+func TestInitialBuildFailureCleansPreviewSession_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	options := Options{Directory: site, Version: "dev", Port: 0, Output: io.Discard, Errors: io.Discard}
+	var directory string
+	build := func(_ context.Context, request generator.PreviewRequest) (generator.Result, error) {
+		directory = request.Session.Directory()
+		return generator.Result{}, errors.New("initial build failed")
+	}
+	err := run(context.Background(), options, build)
+	if err == nil || !strings.Contains(err.Error(), "initial build failed") {
+		t.Fatalf("initial build error not returned: %v", err)
+	}
+	if _, err := os.Stat(directory); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed startup left its preview session: %s, %v", directory, err)
+	}
+}
+
 func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem and HTTP integration test")
@@ -370,7 +390,8 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 	select {
 	case err := <-done:
 		if err == nil || !strings.Contains(err.Error(), "no verified usable output") ||
-			!strings.Contains(err.Error(), directory) {
+			!strings.Contains(err.Error(), directory) ||
+			!strings.Contains(err.Error(), "invalid ownership marker") {
 			t.Fatalf("fatal preview failure missing: %v", err)
 		}
 	case <-time.After(testTimeout):
