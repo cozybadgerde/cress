@@ -82,6 +82,10 @@ run = "taplo fmt"
 description = "Run Go tests"
 run = "go test ./..."
 
+[tasks."test:race"]
+description = "Run race-enabled tests for output and preview"
+run = "go test -race -count=1 ./internal/output ./internal/preview"
+
 [tasks.build]
 description = "Build the local executable in bin/"
 run = "go build -o bin/cress ./cmd/cress"
