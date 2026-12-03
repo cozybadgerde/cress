@@ -393,7 +393,6 @@ func TestInvalidCaptions(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "content/page.md:") {
 				t.Fatalf("error = %v, want source-aware caption error", err)
 			}
-
 		})
 	}
 }

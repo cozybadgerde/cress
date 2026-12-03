@@ -131,7 +131,7 @@ esac
 			if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command("bash", script, tc.action)
+			cmd := exec.CommandContext(t.Context(), "bash", script, tc.action)
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(),
 				"PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),

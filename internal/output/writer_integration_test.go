@@ -284,7 +284,7 @@ func TestWriterLockAliasesAndProcessExit(t *testing.T) {
 			t.Fatalf("alias %q bypassed writer: %v", name, err)
 		}
 	}
-	competitor := exec.Command(os.Args[0], "-test.run=^TestWriterLockAliasesAndProcessExit$")
+	competitor := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestWriterLockAliasesAndProcessExit$")
 	competitor.Env = append(os.Environ(), "CRESS_TEST_LOCK_SITE="+alias, "CRESS_TEST_LOCK_BUSY=true")
 	if data, err := competitor.CombinedOutput(); err != nil {
 		t.Fatalf("competing writer: %v\n%s", err, data)
@@ -292,7 +292,7 @@ func TestWriterLockAliasesAndProcessExit(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command(os.Args[0], "-test.run=^TestWriterLockAliasesAndProcessExit$")
+	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestWriterLockAliasesAndProcessExit$")
 	command.Env = append(os.Environ(), "CRESS_TEST_LOCK_SITE="+site)
 	if data, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("child writer: %v\n%s", err, data)

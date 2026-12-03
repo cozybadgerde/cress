@@ -37,7 +37,9 @@ func TestPublishedFilesExcludeMarkersAndListings(t *testing.T) {
 
 func TestUnavailableServer(t *testing.T) {
 	response := httptest.NewRecorder()
-	(&pageServer{}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	(&pageServer{}).ServeHTTP(response, httptest.NewRequestWithContext(
+		t.Context(), http.MethodGet, "/", nil,
+	))
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatal(response.Code)
 	}

@@ -147,7 +147,6 @@ func buildSite(ctx context.Context, command *cli.Command) error {
 		if _, err := fmt.Fprintf(command.Root().ErrWriter, "warning: %s\n", warning); err != nil {
 			return errors.Join(buildErr, fmt.Errorf("report build warning: %w", err))
 		}
-
 	}
 	if buildErr != nil {
 		return buildErr

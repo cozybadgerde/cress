@@ -370,7 +370,6 @@ func TestBuildWithNoPublishedPages(t *testing.T) {
 			if err != nil || !strings.Contains(string(notFound), "<h1>Page not found</h1>") {
 				t.Fatalf("not-found page missing from empty site: %s, %v", notFound, err)
 			}
-
 		})
 	}
 }

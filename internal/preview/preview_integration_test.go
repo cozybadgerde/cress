@@ -107,7 +107,11 @@ func startTestPreview(t *testing.T, options Options, build buildFunc) (string, *
 func getPage(t *testing.T, address string) (int, string) {
 	t.Helper()
 	client := &http.Client{Timeout: testTimeout}
-	response, err := client.Get(address)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +324,8 @@ func TestStartupContentionAndOccupiedPort(t *testing.T) {
 	if !errors.Is(err, output.ErrBusy) {
 		t.Fatalf("initial preview did not fail fast: %v", err)
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

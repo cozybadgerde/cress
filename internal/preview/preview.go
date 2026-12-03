@@ -104,7 +104,8 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 	runtime.cancelWatch = cancelWatch
 	go runtime.watcher.run(watchCtx)
 
-	runtime.listener, err = net.Listen("tcp4", net.JoinHostPort(loopbackHost, strconv.Itoa(options.Port)))
+	var listenConfig net.ListenConfig
+	runtime.listener, err = listenConfig.Listen(ctx, "tcp4", net.JoinHostPort(loopbackHost, strconv.Itoa(options.Port)))
 	if err != nil {
 		return nil, fmt.Errorf("listen for preview: %w", err)
 	}
