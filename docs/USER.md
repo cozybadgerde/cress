@@ -1,7 +1,8 @@
 # User guide
 
-Cress turns Markdown files into a static website. It runs locally, needs no
-internet connection, and writes plain HTML and CSS that any host can serve.
+Cress turns Markdown files into a static website. Generation runs locally
+without an internet connection and writes plain HTML and CSS that any host
+can serve.
 Your site's `cress.toml` explains every setting. The
 [content guide](CONTENT.md) explains how to write pages. The
 [build and preview document](OUTPUT.md) explains output handling.
@@ -13,6 +14,26 @@ Follow the [installation guide](INSTALL.md), then check that it works:
 ```sh
 cress --version
 ```
+
+## Check for a Cress release
+
+To check the installed version without network access, run `cress --version`
+or `cress version`. To check for a newer stable release, run:
+
+```sh
+cress version --check
+```
+
+This command contacts the public Cress GitHub Releases API. It reports the
+highest published stable semantic version and its release link. Drafts,
+prereleases, and invalid release tags are excluded. The comparison follows
+semantic version precedence, which ignores build metadata. Development
+versions that cannot be compared are reported as such.
+
+An available release does not change the command's successful exit status.
+Network, rate-limit, and invalid-response errors produce an unsuccessful exit
+status. The check does not download or install software. Follow the
+[installation guide](INSTALL.md) to verify and install a release.
 
 ## Enable shell completion
 

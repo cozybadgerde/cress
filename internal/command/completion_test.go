@@ -51,7 +51,8 @@ func TestCompletionCandidates(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"root", []string{"--generate-shell-completion"}, []string{"site:", "theme:", "completion:"}},
+		{"root", []string{"--generate-shell-completion"}, []string{"site:", "theme:", "version:", "completion:"}},
+		{"version flags", []string{"version", "--c", "--generate-shell-completion"}, []string{"--check:"}},
 		{"site commands", []string{"site", "--generate-shell-completion"}, []string{"init:", "build:", "preview:"}},
 		{"flags after value", []string{"site", "init", "--title", "A B", "--t", "--generate-shell-completion"}, []string{"--title:", "--theme:"}},
 	} {

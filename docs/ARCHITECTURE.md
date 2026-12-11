@@ -5,9 +5,10 @@ decision rationale.
 
 ## System context
 
-Cress is a single offline executable. A maintainer runs it locally or in
-CI to turn a site project into static files. Deployment, hosting, and
-theme downloads stay outside Cress.
+Cress is a single executable. A maintainer runs it locally or in CI to turn
+a site project into static files without network access. The explicitly
+invoked release check may contact GitHub. Deployment, hosting, and theme
+downloads stay outside Cress.
 
 ```text
                  site project

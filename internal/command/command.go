@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -22,10 +23,12 @@ const directoryArgsUsage = "[directory]"
 
 // Deps supplies version information and command output destinations.
 type Deps struct {
-	Version string
-	Input   io.Reader
-	Output  io.Writer
-	Errors  io.Writer
+	Version               string
+	Input                 io.Reader
+	Output                io.Writer
+	Errors                io.Writer
+	VersionCheckTransport http.RoundTripper
+	DisableVersionCheck   bool
 }
 
 // NewCommand creates the scope-first Cress CLI.
@@ -44,6 +47,16 @@ func NewCommand(deps Deps) *cli.Command {
 		EnableShellCompletion:           true,
 		ConfigureShellCompletionCommand: configureCompletion,
 		Commands: []*cli.Command{
+			{
+				Name:  "version",
+				Usage: "Show the version or check for a stable release",
+				Flags: []cli.Flag{
+					&cli.BoolFlag{Name: "check", Usage: "Check GitHub for the latest stable Cress release"},
+				},
+				Action: func(ctx context.Context, command *cli.Command) error {
+					return showVersion(ctx, command, deps)
+				},
+			},
 			{
 				Name:   "site",
 				Usage:  "Initialize, build, and preview a site",
