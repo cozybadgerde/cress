@@ -178,15 +178,19 @@ go test -count=1 -shuffle=12345 -timeout=120s ./internal/preview
 Add `-race` when reproducing a race test failure. The separate release
 archive smoke test retains its five-minute timeout.
 
+Run `mise run test:race` to check all Go packages with the race detector,
+including filesystem and process integration tests. It requires CGO and a C
+compiler supported by Go. Tests requiring release archives remain skipped
+unless `CRESS_RELEASE_DIR` is set; run `mise run test:release` after packaging.
+
 Run `go test -short ./...` to skip filesystem integration tests. Schema
 tests compare representative parsed TOML values with runtime validation
 without downloading schemas or using an external validation service.
 
-CI runs `mise run check`, `mise run build`, and `mise run check:goreleaser`
-with the same pinned tools on
-pushes to `trunk` and on pull requests. These tasks automatically include
-the configuration/frontmatter schema tests and filesystem integration
-tests.
+CI runs `mise run check`, `mise run test:race`, `mise run build`, and
+`mise run check:goreleaser` with the same pinned tools on pushes to `trunk`
+and on pull requests. These tasks include the configuration/frontmatter
+schema tests and filesystem integration tests.
 
 EditorConfig supplies basic editor defaults. External schema validation is
 documented in the [user guide](USER.md#editor-support);

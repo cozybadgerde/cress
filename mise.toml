@@ -83,8 +83,8 @@ description = "Run Go tests"
 run = "go test -count=1 -shuffle=on -timeout 120s ./..."
 
 [tasks."test:race"]
-description = "Run race-enabled tests for output and preview"
-run = "go test -race -count=1 -shuffle=on -timeout 120s ./internal/output ./internal/preview"
+description = "Run race-enabled tests for all Go packages"
+run = "go test -race -count=1 -shuffle=on -timeout 120s ./..."
 
 [tasks.build]
 description = "Build the local executable in bin/"
