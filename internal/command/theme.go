@@ -3,6 +3,7 @@ package command
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/cozybadgerde/cress/internal/content"
+	"github.com/cozybadgerde/cress/internal/output"
 	"github.com/cozybadgerde/cress/internal/render"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
@@ -68,6 +70,9 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 	if command.Args().Len() == 2 {
 		directory = command.Args().Get(1)
 	}
+	if err := recoverThemeInstallation(ctx, directory); err != nil {
+		return err
+	}
 	config, configWarnings, err := content.LoadConfig(ctx, directory)
 	if err != nil {
 		return err
@@ -90,8 +95,8 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 	}
 	if err := theme.Install(ctx, prepared, theme.InstallOptions{
 		Site: directory,
-		ConfirmOverwrite: func(name string) (bool, error) {
-			return promptThemeOverwrite(deps.Input, command.Root().Writer, name)
+		Confirm: func(destination string, existing bool) (bool, error) {
+			return promptThemeInstall(deps.Input, command.Root().Writer, destination, existing)
 		},
 	}); err != nil {
 		return err
@@ -103,22 +108,35 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 	return nil
 }
 
-func promptThemeOverwrite(input io.Reader, output io.Writer, name string) (bool, error) {
+func recoverThemeInstallation(ctx context.Context, site string) (recoverErr error) {
+	lock, err := output.AcquireSiteLock(ctx, site)
+	if err != nil {
+		return err
+	}
+	defer func() { recoverErr = errors.Join(recoverErr, lock.Close()) }()
+	return theme.RecoverInstall(site)
+}
+
+func promptThemeInstall(input io.Reader, output io.Writer, destination string, existing bool) (bool, error) {
 	in, inOK := input.(*os.File)
 	out, outOK := output.(*os.File)
 	if !inOK || !outOK || !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
-		return false, fmt.Errorf("replacing theme %s requires terminal input and output", name)
+		return false, fmt.Errorf("installing theme at %s requires terminal input and output", destination)
 	}
-	return readThemeOverwriteConfirmation(input, output, name)
+	return readThemeInstallConfirmation(input, output, destination, existing)
 }
 
-func readThemeOverwriteConfirmation(input io.Reader, output io.Writer, name string) (bool, error) {
-	if _, err := fmt.Fprintf(output, "Replace existing theme %s? [y/N]: ", name); err != nil {
-		return false, fmt.Errorf("write theme replacement prompt: %w", err)
+func readThemeInstallConfirmation(input io.Reader, output io.Writer, destination string, existing bool) (bool, error) {
+	action := "Install theme at"
+	if existing {
+		action = "Replace existing theme at"
+	}
+	if _, err := fmt.Fprintf(output, "%s %s? [y/N]: ", action, destination); err != nil {
+		return false, fmt.Errorf("write theme installation prompt: %w", err)
 	}
 	answer, err := bufio.NewReader(input).ReadString('\n')
 	if err != nil {
-		return false, fmt.Errorf("read theme replacement confirmation: %w", err)
+		return false, fmt.Errorf("read theme installation confirmation: %w", err)
 	}
 	answer = strings.TrimSpace(answer)
 	return strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes"), nil

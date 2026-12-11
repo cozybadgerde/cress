@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/cozybadgerde/cress/internal/output"
 )
 
 const (
@@ -44,10 +47,10 @@ type PreparedInstall struct {
 	files map[string][]byte
 }
 
-// InstallOptions supplies the site directory and overwrite confirmation.
+// InstallOptions supplies the site directory and installation confirmation.
 type InstallOptions struct {
-	Site             string
-	ConfirmOverwrite func(string) (bool, error)
+	Site    string
+	Confirm func(destination string, existing bool) (bool, error)
 }
 
 // Name returns the validated theme name.
@@ -90,7 +93,7 @@ func PrepareInstall(ctx context.Context, request InstallRequest) (prepared Prepa
 }
 
 // Install writes a prepared package into the site's themes directory.
-// ConfirmOverwrite is called only when a local theme with the same name exists.
+// Confirm is called for every installation while the site lock is held.
 func Install(ctx context.Context, prepared PreparedInstall, options InstallOptions) (installErr error) {
 	if !ValidName(prepared.name) || len(prepared.files) == 0 {
 		return fmt.Errorf("theme installation requires a validated package")
@@ -98,7 +101,20 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(options.Site)
+	site, err := filepath.Abs(options.Site)
+	if err != nil {
+		return fmt.Errorf("resolve site for theme installation: %w", err)
+	}
+	site, err = filepath.EvalSymlinks(site)
+	if err != nil {
+		return fmt.Errorf("resolve site for theme installation: %w", err)
+	}
+	lock, err := output.AcquireSiteLock(ctx, site)
+	if err != nil {
+		return err
+	}
+	defer func() { installErr = errors.Join(installErr, lock.Close()) }()
+	root, err := os.OpenRoot(site)
 	if err != nil {
 		return fmt.Errorf("open site for theme installation: %w", err)
 	}
@@ -107,9 +123,15 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	if err := ensureThemeDirectory(root); err != nil {
 		return err
 	}
+	if err := recoverInstall(root); err != nil {
+		return err
+	}
 	stage, err := uniqueInstallPath(root, installStagePath)
 	if err != nil {
 		return fmt.Errorf("reserve theme installation directory: %w", err)
+	}
+	if err := root.Mkdir(stage, themeDirectoryMode); err != nil {
+		return fmt.Errorf("create theme staging directory: %w", err)
 	}
 	defer func() {
 		if stage == "" {
@@ -124,25 +146,27 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	}
 
 	destination := path.Join("themes", prepared.name)
-	existing, err := root.Lstat(destination)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("inspect existing theme %s: %w", prepared.name, err)
+	existing, err := inspectInstallIdentity(root, destination)
+	if err != nil {
+		return err
 	}
-	hasExisting := err == nil
-	if hasExisting {
-		if !existing.IsDir() {
-			return fmt.Errorf("existing theme %s must be a real directory, not a symlink or file", prepared.name)
-		}
-		if options.ConfirmOverwrite == nil {
-			return fmt.Errorf("replacing existing theme %s requires interactive confirmation", prepared.name)
-		}
-		confirmed, err := options.ConfirmOverwrite(prepared.name)
-		if err != nil {
-			return err
-		}
-		if !confirmed {
-			return fmt.Errorf("theme installation cancelled")
-		}
+	hasExisting := existing != (installIdentity{})
+	if options.Confirm == nil {
+		return fmt.Errorf("theme installation requires interactive confirmation")
+	}
+	confirmed, err := options.Confirm(filepath.Join(site, filepath.FromSlash(destination)), hasExisting)
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		return fmt.Errorf("theme installation cancelled")
+	}
+	current, err := inspectInstallIdentity(root, destination)
+	if err != nil {
+		return err
+	}
+	if current != existing {
+		return fmt.Errorf("theme destination changed during confirmation; refusing installation")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -154,7 +178,7 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("inspect theme destination %s: %w", prepared.name, err)
 		}
-		if err := root.Rename(stage, destination); err != nil {
+		if err := renameInstallDirectory(root, stage, destination); err != nil {
 			return fmt.Errorf("install theme %s: %w", prepared.name, err)
 		}
 		stage = ""
@@ -165,17 +189,46 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	if err != nil {
 		return fmt.Errorf("reserve previous theme backup: %w", err)
 	}
-	if err := root.Rename(destination, backup); err != nil {
-		return fmt.Errorf("move previous theme %s aside: %w", prepared.name, err)
+	replacement, err := inspectInstallIdentity(root, stage)
+	if err != nil {
+		return err
 	}
-	if err := root.Rename(stage, destination); err != nil {
-		restoreErr := root.Rename(backup, destination)
-		return errors.Join(
-			fmt.Errorf("install replacement theme %s: %w", prepared.name, err),
-			wrapRestoreError(prepared.name, backup, restoreErr),
-		)
+	record := installRecord{
+		Version: 1, Name: prepared.name, Stage: stage, Backup: backup,
+		Previous: existing, Replacement: replacement,
 	}
+	data, err := json.Marshal(record)
+	if err != nil {
+		return fmt.Errorf("encode theme transaction: %w", err)
+	}
+	file, err := root.OpenFile(installRecordPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return installGuidance(fmt.Errorf("create theme transaction: %w", err))
+	}
+	// Once the record exists, recovery owns the stage even if writing fails.
 	stage = ""
+	_, writeErr := file.Write(data)
+	syncErr := file.Sync()
+	if err := errors.Join(writeErr, syncErr, file.Close()); err != nil {
+		return installGuidance(fmt.Errorf("write theme transaction: %w", err))
+	}
+	current, err = inspectInstallIdentity(root, destination)
+	if err != nil || current != existing {
+		return installGuidance(errors.Join(fmt.Errorf("theme destination changed before replacement"), err))
+	}
+	if err := renameInstallDirectory(root, destination, backup); err != nil {
+		return errors.Join(fmt.Errorf("move previous theme %s aside: %w", prepared.name, err), recoverInstall(root))
+	}
+	if err := renameInstallDirectory(root, record.Stage, destination); err != nil {
+		return errors.Join(fmt.Errorf("install replacement theme %s: %w", prepared.name, err), recoverInstall(root))
+	}
+	verifiedBackup, err := inspectInstallIdentity(root, backup)
+	if err != nil || verifiedBackup != existing {
+		return installGuidance(errors.Join(fmt.Errorf("previous theme backup changed"), err))
+	}
+	if err := root.Remove(installRecordPath); err != nil {
+		return installGuidance(fmt.Errorf("complete theme transaction: %w", err))
+	}
 	if err := root.RemoveAll(backup); err != nil {
 		return fmt.Errorf("theme %s installed, but could not remove previous theme backup %s: %w",
 			prepared.name, backup, err)
@@ -223,9 +276,6 @@ type themeStage struct {
 }
 
 func (stage themeStage) write(ctx context.Context) error {
-	if err := stage.root.Mkdir(stage.path, themeDirectoryMode); err != nil {
-		return fmt.Errorf("create theme staging directory: %w", err)
-	}
 	names := mapsKeys(stage.files)
 	slices.Sort(names)
 	for _, name := range names {
@@ -278,13 +328,6 @@ func mapsKeys(files map[string][]byte) []string {
 		keys = append(keys, name)
 	}
 	return keys
-}
-
-func wrapRestoreError(name, backup string, err error) error {
-	if err == nil {
-		return nil
-	}
-	return fmt.Errorf("restore previous theme %s from %s after installation failure: %w", name, backup, err)
 }
 
 func readThemeArchive(ctx context.Context, source string, transport http.RoundTripper) ([]byte, error) {

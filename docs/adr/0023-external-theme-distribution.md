@@ -27,7 +27,7 @@ treats theme templates as trusted code.
 - Keep installation simple for non-technical maintainers.
 - Fetch remote archives only after an explicit install command. Do not add a
   remote catalogue or automatic updates.
-- Require confirmation before replacing an existing local theme.
+- Require confirmation before installing or replacing a local theme.
 - Don't suggest that Cress vouches for code it installs.
 
 ## Considered options
@@ -57,10 +57,17 @@ It replaces the complete theme directory rather than merging files.
 Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
 content.
 
-When a local theme with the same name already exists, Cress requires an
-interactive confirmation before replacement. If it cannot prompt, it refuses
-to replace the theme. Installation does not change the selected theme. A
-local theme can override a built-in theme with the same name.
+Cress shows the full destination path and requires interactive confirmation
+for every installation. If it cannot prompt, it refuses to install. When a
+local theme with the same name already exists, installation replaces its
+entire directory. Installation does not change the selected theme. A local
+theme can override a built-in theme with the same name.
+
+Installation shares the site writer lock with builds and preview attempts.
+It records a replacement before moving the old directory. The next build,
+preview attempt, or installation restores the previous theme when the
+recorded directories and their contents can be verified. Ambiguous evidence
+is preserved for inspection.
 
 Only the explicit install command may fetch a theme archive. Generation and
 preview use local inputs and remain offline. The collection owns its
@@ -76,7 +83,7 @@ theme templates safe.
 - Good, because Cress has no remote catalogue or automatic update service.
 - Good, because the collection can release themes independently of Cress.
 - Good, because installation validates package compatibility before use.
-- Good, because replacement requires an explicit confirmation.
+- Good, because every installation requires an explicit confirmation.
 - Bad, because an explicit install command adds a small network and archive
   handling surface to Cress.
 - Bad, because the catalogue lives outside Cress, so maintainers must follow
@@ -85,8 +92,8 @@ theme templates safe.
 ## Confirmation
 
 Confirm that listing does not validate or download themes, installation
-rejects unsafe archives and incompatible packages, replacement requires
-confirmation, and builds and previews do not access the network.
+rejects unsafe archives and incompatible packages, every installation
+requires confirmation, and builds and previews do not access the network.
 
 ## More information
 

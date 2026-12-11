@@ -129,6 +129,10 @@ A separate private site-lock owner holds an OS `flock` on the persistent
 `.cress/writer.lock` file. Normal builds retain that lock with their writer;
 preview attempts retain it separately while writing to their session target.
 Canonical site aliases share that inode.
+Theme installation takes the same lock without preparing generated output.
+Builds and preview attempts recover verified interrupted theme replacements
+before resolving themes. Installation records directory identities and
+content digests before replacement; ambiguous recovery evidence is preserved.
 A private versioned record pairs the current output token with
 `public/.cress-output.json`; the marker's path is reserved by the collision
 checker. New and empty destinations need no previous ownership token.

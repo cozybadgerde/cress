@@ -356,12 +356,21 @@ theme can build.
 Install a ZIP archive from a local path or an HTTPS URL with
 `cress theme install <URL-or-path> [site-directory]`. The site directory
 defaults to the current directory. Cress validates the package and its Cress
-compatibility before installation. If a local theme with the same name
-already exists, Cress asks before replacing its entire directory. It refuses
-to replace a theme when it cannot prompt for confirmation. Installation does
-not select the theme; change `[theme] name` in `cress.toml` to use it.
+compatibility before installation. Cress shows the full destination path and
+asks for confirmation for every installation. If a local theme already exists,
+installation replaces its entire directory. Cress refuses to install when it
+cannot prompt. Installation does not select the theme; change `[theme] name`
+in `cress.toml` to use it.
 Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
 content.
+
+Builds, previews, and installations share a site lock. If replacement is
+interrupted, the next attempt restores the previous theme when Cress can
+verify the transaction. If recovery is ambiguous, Cress preserves the files
+and reports where to inspect them. Do not delete the recovery evidence until
+you have identified and saved the theme you want to keep. Once the chosen
+theme is in `themes/<name>/` and any other data is safely copied, move the
+reported transaction record out of `themes/` and retry.
 
 Cozy Badger maintains more themes in
 [cress-themes](https://github.com/cozybadgerde/cress-themes). Its

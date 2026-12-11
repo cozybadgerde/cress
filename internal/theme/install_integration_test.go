@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/cozybadgerde/cress/internal/output"
 )
 
 func TestPrepareAndInstallThemeArchive_integration(t *testing.T) {
@@ -28,7 +32,9 @@ func TestPrepareAndInstallThemeArchive_integration(t *testing.T) {
 	if prepared.Name() != "demo" {
 		t.Fatalf("prepared name = %q", prepared.Name())
 	}
-	if err := Install(context.Background(), prepared, InstallOptions{Site: site}); err != nil {
+	if err := Install(context.Background(), prepared, InstallOptions{
+		Site: site, Confirm: func(string, bool) (bool, error) { return true, nil },
+	}); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{
@@ -42,6 +48,231 @@ func TestPrepareAndInstallThemeArchive_integration(t *testing.T) {
 			t.Errorf("%s = %q, error=%v; want %q", name, data, err, want)
 		}
 	}
+}
+
+func TestInstallRequiresApprovalForNewThemeAndRechecksDestination_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	prepared := prepareValidTheme(t, site)
+	if err := Install(context.Background(), prepared, InstallOptions{Site: site}); err == nil ||
+		!strings.Contains(err.Error(), "requires interactive confirmation") {
+		t.Fatalf("new installation without confirmation returned %v", err)
+	}
+	err := Install(context.Background(), prepared, InstallOptions{
+		Site: site,
+		Confirm: func(destination string, existing bool) (bool, error) {
+			if existing || !filepath.IsAbs(destination) || filepath.Base(destination) != "demo" {
+				t.Fatalf("confirmation requested for %q, existing=%v", destination, existing)
+			}
+			if err := os.Mkdir(destination, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(destination, "keep"), []byte("user"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			return true, nil
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "changed during confirmation") {
+		t.Fatalf("changed destination returned %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "keep")); err != nil || string(data) != "user" {
+		t.Fatalf("changed destination was not preserved: %q, %v", data, err)
+	}
+}
+
+func TestInstallRefusesSiteLockContention_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	prepared := prepareValidTheme(t, site)
+	lock, err := output.AcquireSiteLock(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := lock.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	err = Install(context.Background(), prepared, InstallOptions{
+		Site: site, Confirm: func(string, bool) (bool, error) { return true, nil },
+	})
+	if !errors.Is(err, output.ErrBusy) {
+		t.Fatalf("install with held lock returned %v", err)
+	}
+}
+
+func TestInstallRenameDoesNotReplaceEmptyDirectory_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	for _, name := range []string{"stage", "existing"} {
+		if err := os.MkdirAll(filepath.Join(site, "themes", name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := renameInstallDirectory(root, "themes/stage", "themes/existing"); err == nil {
+		t.Fatal("rename replaced an existing empty directory")
+	}
+	for _, name := range []string{"stage", "existing"} {
+		if _, err := os.Stat(filepath.Join(site, "themes", name)); err != nil {
+			t.Fatalf("directory %s not preserved: %v", name, err)
+		}
+	}
+}
+
+func TestInstallRefusesChangedExistingTheme_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	prepared := prepareValidTheme(t, site)
+	destination := filepath.Join(site, "themes", "demo")
+	if err := os.MkdirAll(destination, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(destination, "user.txt")
+	if err := os.WriteFile(file, []byte("before"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := Install(context.Background(), prepared, InstallOptions{
+		Site: site,
+		Confirm: func(_ string, existing bool) (bool, error) {
+			if !existing {
+				t.Fatal("existing theme not reported")
+			}
+			return true, os.WriteFile(file, []byte("after"), 0o644)
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "changed during confirmation") {
+		t.Fatalf("changed existing theme returned %v", err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "after" {
+		t.Fatalf("changed existing theme was not preserved: %q, %v", data, err)
+	}
+}
+
+func TestRecoverInstallRestoresInterruptedReplacement_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, phase := range []string{"before-rename", "backup", "published", "restore-started", "restored"} {
+		t.Run(phase, func(t *testing.T) {
+			site, record := interruptedThemeInstall(t, phase)
+			if err := RecoverInstall(site); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "user.txt"))
+			if err != nil || string(data) != "previous" {
+				t.Fatalf("previous theme = %q, %v", data, err)
+			}
+			for _, name := range []string{record.Stage, record.Backup, installRecordPath} {
+				if _, err := os.Lstat(filepath.Join(site, name)); !os.IsNotExist(err) {
+					t.Errorf("recovery left %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRecoverInstallPreservesChangedBackup_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site, record := interruptedThemeInstall(t, "backup")
+	backupFile := filepath.Join(site, record.Backup, "user.txt")
+	if err := os.WriteFile(backupFile, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("changed backup returned %v", err)
+	}
+	if data, err := os.ReadFile(backupFile); err != nil || string(data) != "changed" {
+		t.Fatalf("changed backup not preserved: %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(site, installRecordPath)); err != nil {
+		t.Fatalf("transaction record not preserved: %v", err)
+	}
+}
+
+func interruptedThemeInstall(t *testing.T, phase string) (string, installRecord) {
+	t.Helper()
+	site := t.TempDir()
+	destination := filepath.Join(site, "themes", "demo")
+	stage := installStagePath("0123456789abcdef01234567")
+	backup := installBackupPath("0123456789abcdef01234567")
+	for _, directory := range []string{destination, filepath.Join(site, stage)} {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(destination, "user.txt"), []byte("previous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(site, stage, "new.txt"), []byte("replacement"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	previous, err := inspectInstallIdentity(root, "themes/demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := inspectInstallIdentity(root, stage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := installRecord{Version: 1, Name: "demo", Stage: stage, Backup: backup,
+		Previous: previous, Replacement: replacement}
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile(installRecordPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if phase != "before-rename" {
+		if err := root.Rename("themes/demo", backup); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if phase == "published" || phase == "restore-started" || phase == "restored" {
+		if err := root.Rename(stage, "themes/demo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if phase == "restore-started" || phase == "restored" {
+		if err := root.Rename("themes/demo", stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if phase == "restored" {
+		if err := root.Rename(backup, "themes/demo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return site, record
 }
 
 func TestInstallRequiresConfirmationAndReplacesWholeTheme_integration(t *testing.T) {
@@ -68,9 +299,13 @@ func TestInstallRequiresConfirmationAndReplacesWholeTheme_integration(t *testing
 
 	if err := Install(context.Background(), prepared, InstallOptions{
 		Site: site,
-		ConfirmOverwrite: func(name string) (bool, error) {
-			if name != "demo" {
-				t.Fatalf("confirmation requested for %q", name)
+		Confirm: func(destination string, existing bool) (bool, error) {
+			resolved, err := filepath.EvalSymlinks(site)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if destination != filepath.Join(resolved, "themes", "demo") || !existing {
+				t.Fatalf("confirmation requested for %q, existing=%v", destination, existing)
 			}
 			return false, nil
 		},
@@ -82,7 +317,7 @@ func TestInstallRequiresConfirmationAndReplacesWholeTheme_integration(t *testing
 	}
 
 	if err := Install(context.Background(), prepared, InstallOptions{
-		Site: site, ConfirmOverwrite: func(string) (bool, error) { return true, nil },
+		Site: site, Confirm: func(string, bool) (bool, error) { return true, nil },
 	}); err != nil {
 		t.Fatal(err)
 	}

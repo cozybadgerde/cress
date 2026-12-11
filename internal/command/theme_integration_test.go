@@ -42,7 +42,7 @@ func TestThemeListCommand_integration(t *testing.T) {
 	}
 }
 
-func TestThemeInstallCommand_integration(t *testing.T) {
+func TestThemeInstallCommandRefusesNoninteractiveNewTheme_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
 	}
@@ -53,14 +53,15 @@ func TestThemeInstallCommand_integration(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	cmd := command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
-	if err := cmd.Run(context.Background(), []string{"cress", "theme", "install", archivePath, site}); err != nil {
-		t.Fatal(err)
+	err := cmd.Run(context.Background(), []string{"cress", "theme", "install", archivePath, site})
+	if err == nil || !strings.Contains(err.Error(), "requires terminal input and output") {
+		t.Fatalf("non-interactive installation returned %v", err)
 	}
-	if !strings.Contains(stdout.String(), "Installed theme demo in themes/demo/") {
-		t.Fatalf("installation output = %q", stdout.String())
+	if strings.Contains(stdout.String(), "Installed") {
+		t.Fatalf("refused installation reported success: %q", stdout.String())
 	}
-	if _, err := os.Stat(filepath.Join(site, "themes", "demo", "theme.json")); err != nil {
-		t.Fatalf("installed manifest missing: %v", err)
+	if _, err := os.Stat(filepath.Join(site, "themes", "demo")); !os.IsNotExist(err) {
+		t.Fatalf("non-interactive installation created a theme: %v", err)
 	}
 }
 
@@ -111,6 +112,28 @@ func TestThemeInstallCommandRejectsInvalidTemplate_integration(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(site, "themes")); !os.IsNotExist(err) {
 		t.Fatalf("invalid theme created an installation directory: %v", err)
+	}
+}
+
+func TestThemeInstallChecksRecoveryBeforeReadingArchive_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	if err := os.Mkdir(filepath.Join(site, "themes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(site, "themes", ".cress-install-transaction.json")
+	if err := os.WriteFile(record, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := command.NewCommand(command.Deps{Version: "1.2.0"})
+	err := cmd.Run(context.Background(), []string{"cress", "theme", "install", "missing.zip", site})
+	if err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("installation with ambiguous recovery returned %v", err)
+	}
+	if data, err := os.ReadFile(record); err != nil || string(data) != "{" {
+		t.Fatalf("recovery evidence changed: %q, %v", data, err)
 	}
 }
 

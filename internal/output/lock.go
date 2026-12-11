@@ -20,6 +20,25 @@ type siteLock struct {
 	file *os.File
 }
 
+// SiteLock holds the site-wide advisory writer lock.
+type SiteLock struct {
+	lock *siteLock
+}
+
+// AcquireSiteLock coordinates site changes without preparing generated output.
+func AcquireSiteLock(ctx context.Context, site string) (*SiteLock, error) {
+	lock, err := acquireSiteLock(ctx, site)
+	if err != nil {
+		return nil, err
+	}
+	return &SiteLock{lock: lock}, nil
+}
+
+// Close releases the site-wide advisory writer lock.
+func (lock *SiteLock) Close() error {
+	return lock.lock.Close()
+}
+
 func acquireSiteLock(ctx context.Context, site string) (_ *siteLock, acquireErr error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -56,7 +75,7 @@ func acquireSiteLock(ctx context.Context, site string) (_ *siteLock, acquireErr 
 	}
 	if err := syscall.Flock(int(lock.file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
-			return nil, fmt.Errorf("%w; another Cress build holds %s", ErrBusy, lockPath)
+			return nil, fmt.Errorf("%w; another Cress operation holds %s", ErrBusy, lockPath)
 		}
 		return nil, fmt.Errorf("acquire site writer lock: %w", err)
 	}
