@@ -31,6 +31,44 @@ Poppy is the default theme. To start with another one, use
 `cress site init --theme clover my-site` or
 `cress site init --theme anemone my-site`.
 
+### Initialization options
+
+The following options are available to scripts and interactive setup:
+
+| Flag | Purpose | Default |
+|---|---|---|
+| `--title` | Site title | `Your name` |
+| `--theme` | Built-in theme: `poppy`, `clover`, or `anemone` | `poppy` |
+| `--language` | Site language and theme labels | `en` |
+| `--host` | Public origin, such as `https://example.org` | Unset |
+| `--path` | Deployment path, such as `/mysite/` | `/` |
+| `--interactive`, `-i` | Prompt for options not set by flags | Off |
+
+The flags work without prompting. For example:
+
+```sh
+cress site init \
+  --title "Example Business" \
+  --theme clover \
+  --language en \
+  --host https://example.org \
+  --path / \
+  my-site
+```
+
+With `--interactive`, Cress prompts for title, theme, language, public host,
+and deployment path in that order. It prompts only for options not supplied
+as flags. Enter accepts the default. Skipping the host leaves it unset.
+
+Interactive setup requires terminal input. It fails instead of guessing in
+CI, redirected input, piped input, or other non-terminal contexts. Invalid
+titles, themes, languages, hosts, paths, and theme-label combinations fail
+before Cress creates site files.
+
+The initialization interface is not implemented yet. It is the contract
+prepared for a later implementation, not a difference in the current
+non-interactive command.
+
 ## Write your first page
 
 Open `content/about.md` and replace the example:
