@@ -93,6 +93,12 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 			if err != nil || string(data) != "/public/\n/.cress/\n" {
 				t.Fatalf("ignore rules: %s, %v", data, err)
 			}
+			for _, file := range []string{"Dockerfile", "nginx.conf", ".dockerignore"} {
+				info, err := os.Stat(filepath.Join(site, file))
+				if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+					t.Fatalf("missing or empty container file %s: %v", file, err)
+				}
+			}
 			before, err := os.ReadFile(filepath.Join(site, "cress.toml"))
 			if err != nil {
 				t.Fatal(err)

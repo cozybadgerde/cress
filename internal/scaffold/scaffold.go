@@ -90,8 +90,8 @@ func Init(ctx context.Context, directory string, options Options) (initErr error
 			return nil
 		}
 		relative := strings.TrimPrefix(source, "site/")
-		if relative == "gitignore" {
-			relative = ".gitignore"
+		if relative == "gitignore" || relative == "dockerignore" {
+			relative = "." + relative
 		}
 		if entry.IsDir() {
 			return root.Mkdir(relative, 0o755)

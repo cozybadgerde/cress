@@ -1,0 +1,5 @@
+*
+!public/
+!public/**
+public/.cress-output.json
+!nginx.conf

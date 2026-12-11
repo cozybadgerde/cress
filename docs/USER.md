@@ -89,6 +89,8 @@ This creates sample pages, a `cress.toml` configuration file, placeholder
 images, and a `.gitignore`. Cress never writes into a folder that already has
 files in it, so your existing work is safe.
 
+The site also includes files for serving a completed build in a container.
+
 Poppy is the default theme. To start with another one, use
 `cress site init --theme clover my-site` or
 `cress site init --theme anemone my-site`.
@@ -249,6 +251,49 @@ hosting provider's tools.
 Cress manages `public/` and the hidden `.cress/` folder for you. Don't edit
 or delete them by hand. Read [keeping your output safe](#keeping-your-output-safe)
 to learn why.
+
+### Serve a build in a container
+
+The scaffold includes a `Dockerfile`, `nginx.conf`, and `.dockerignore` for
+serving a completed build. Install Docker and start its daemon, then run these
+commands from the site folder:
+
+```sh
+cress site build && docker build --pull -t my-site . &&
+docker run --rm -p 127.0.0.1:8080:8080 my-site
+```
+
+Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The image
+uses `nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port 8080 as
+a non-root user. It serves directory indexes and the generated `404.html`
+with HTTP status 404. It does not contain Cress, your source files, private
+`.cress/` state, or the output ownership marker. Keep those local files
+unchanged.
+
+After editing the site, stop the old container, repeat the build commands,
+and start a new container. `--pull` checks for an updated base image. The
+stable tag can change, so builds at different times can use different Nginx
+versions. Container builds may need network access; Cress generation does not.
+
+The container serves output at the domain root. If `[site] path` is not `/`,
+configure a reverse proxy to strip that prefix before forwarding requests and
+to preserve the public prefix in redirects. Configure HTTPS and public
+exposure outside the container.
+
+For an existing site, create a separate example site with your installed
+Cress version and copy its container files into your site folder:
+
+```sh
+cress site init ../cress-container-example
+cp -i ../cress-container-example/Dockerfile \
+  ../cress-container-example/nginx.conf \
+  ../cress-container-example/.dockerignore .
+```
+
+Review any existing files before replacing them. If you already have a
+`.dockerignore`, merge the rules instead of discarding your existing rules.
+The example site is separate from your content and can be removed when no
+longer needed.
 
 ## Choosing a theme
 
