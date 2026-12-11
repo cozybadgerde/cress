@@ -166,7 +166,7 @@ func renderPreparedMarkdown(prepared *Page, staged preparedMarkdown, config Conf
 	if err := staged.markdown.Renderer().Render(&rendered, prepared.body, staged.document); err != nil {
 		return fmt.Errorf("%s: render Markdown: %w", prepared.Source, err)
 	}
-	prepared.Data.Body = template.HTML(rendered.String())
+	prepared.Data.Body = template.HTML(rendered.String()) // #nosec G203 -- publisher-authored Markdown and HTML are trusted (ADR 0015)
 	return nil
 }
 

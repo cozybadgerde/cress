@@ -5,9 +5,17 @@ linters:
   enable:
     - errcheck
     - govet
+    - gosec
     - ineffassign
     - staticcheck
     - unused
     - misspell
     - whitespace
     - noctx
+  exclusions:
+    rules:
+      # These integration fixtures use test directories and ordinary site permissions.
+      - path: 'internal/(command|content|generator|output|preview|scaffold|theme)/.*_integration_test\.go'
+        linters:
+          - gosec
+        text: '^G(301|304|306):'

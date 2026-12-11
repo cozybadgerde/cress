@@ -59,7 +59,7 @@ func Init(ctx context.Context, directory string, options Options) (initErr error
 			return fmt.Errorf("resolve existing site parent: %w", err)
 		}
 		target = filepath.Join(parent, filepath.Base(target))
-		if err := os.Mkdir(target, 0o755); err != nil {
+		if err := os.Mkdir(target, 0o755); err != nil { // #nosec G301 -- site sources use normal directory permissions, subject to umask
 			return fmt.Errorf("create site directory: %w", err)
 		}
 	} else if err != nil {

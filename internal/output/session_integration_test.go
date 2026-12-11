@@ -205,7 +205,7 @@ func TestSessionAttemptReleasesSiteLockOnFailure(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Cleanup(func() {
-					if err := os.WriteFile(recordPath, record, privateFileMode); err != nil {
+					if err := os.WriteFile(recordPath, record, privateFileMode); err != nil { // #nosec G703 -- restore the test session's own record
 						t.Error(err)
 					}
 				})
@@ -288,7 +288,7 @@ func TestChangedSessionIdentityAndMissingOutputArePreserved(t *testing.T) {
 				t.Fatalf("evidence disappeared: %v", err)
 			}
 			if kind == "identity" {
-				if err := os.WriteFile(filepath.Join(session.directory, sessionRecord), record, privateFileMode); err != nil {
+				if err := os.WriteFile(filepath.Join(session.directory, sessionRecord), record, privateFileMode); err != nil { // #nosec G703 -- restore the test session's own record
 					t.Fatal(err)
 				}
 			} else if err := os.Rename(filepath.Join(site, "saved-preview"), filepath.Join(session.directory, "public")); err != nil {

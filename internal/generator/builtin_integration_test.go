@@ -249,7 +249,7 @@ func TestBuiltinScaffoldBuildsInSupportedLanguages(t *testing.T) {
 				}
 				config = []byte(strings.Replace(string(config),
 					`language = "en"`, `language = "`+language+`"`, 1))
-				if err := os.WriteFile(configPath, config, 0o644); err != nil {
+				if err := os.WriteFile(configPath, config, 0o644); err != nil { // #nosec G703 -- update the test site's configuration
 					t.Fatal(err)
 				}
 				if _, err := generator.Build(context.Background(), site); err != nil {
@@ -293,7 +293,7 @@ func TestBuiltinCompletePageStructure(t *testing.T) {
 			t.Fatal(err)
 		}
 		config = []byte(strings.Replace(string(config), "[brand]\n", "[brand]\ncolor = '#a8231a'\n", 1))
-		if err := os.WriteFile(filepath.Join(site, "cress.toml"), config, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(site, "cress.toml"), config, 0o644); err != nil { // #nosec G703 -- update the test site's configuration
 			t.Fatal(err)
 		}
 		for _, fixture := range []struct{ file, metadata, image string }{

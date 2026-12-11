@@ -294,7 +294,7 @@ func TestBuildRefusesContentSymlinks(t *testing.T) {
 	for _, kind := range []string{"root", "file", "directory", "dangling"} {
 		t.Run(kind, func(t *testing.T) {
 			site := t.TempDir()
-			outside := createSite(t, map[string]string{"content/secret.md": "+++\ntitle = 'Secret'\n+++"})
+			outside := createSite(t, map[string]string{"content/secret.md": "+++\ntitle = 'Secret'\n+++"}) // #nosec G101 -- fixture text, not a credential
 			if kind == "root" {
 				if err := os.Symlink(filepath.Join(outside, "content"), filepath.Join(site, "content")); err != nil {
 					t.Fatal(err)

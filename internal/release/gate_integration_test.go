@@ -128,10 +128,10 @@ case "$*" in
   *) exit 1 ;;
 esac
 `
-			if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o700); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o700); err != nil { // #nosec G306 -- private test fixture must be executable
 				t.Fatal(err)
 			}
-			cmd := exec.CommandContext(t.Context(), "bash", script, tc.action)
+			cmd := exec.CommandContext(t.Context(), "bash", script, tc.action) // #nosec G204 -- script and actions are fixed test inputs
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(),
 				"PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
@@ -146,7 +146,7 @@ esac
 			if tc.failList && !strings.Contains(string(output), "release listing failed") {
 				t.Fatalf("missing listing error: %s", output)
 			}
-			log, err := os.ReadFile(calls)
+			log, err := os.ReadFile(calls) // #nosec G304 -- calls is a test-owned path in a temporary directory
 			if err != nil {
 				t.Fatal(err)
 			}

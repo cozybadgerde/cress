@@ -6,6 +6,7 @@ goreleaser = "2.20.1"
 typos = "1.52.2"
 taplo = "0.10.0"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
 cosign = "3.1.4"
 
 [tasks.check]
@@ -85,6 +86,10 @@ run = "go test -count=1 -shuffle=on -timeout 120s ./..."
 [tasks."test:race"]
 description = "Run race-enabled tests for all Go packages"
 run = "go test -race -count=1 -shuffle=on -timeout 120s ./..."
+
+[tasks.vuln]
+description = "Check dependencies for known vulnerabilities"
+run = "govulncheck ./..."
 
 [tasks.build]
 description = "Build the local executable in bin/"

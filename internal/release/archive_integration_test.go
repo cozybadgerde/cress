@@ -26,7 +26,7 @@ func TestReleaseArchives(t *testing.T) {
 	if directory == "" {
 		t.Skip("run mise run test:release against packaged artifacts")
 	}
-	metadata, err := os.ReadFile(filepath.Join(directory, "metadata.json"))
+	metadata, err := os.ReadFile(filepath.Join(directory, "metadata.json")) // #nosec G304 G703 -- directory is the explicitly selected release fixture
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestReleaseArchives(t *testing.T) {
 
 func checkReleaseChecksums(t *testing.T, directory string, expected map[string]bool) {
 	t.Helper()
-	manifest, err := os.ReadFile(filepath.Join(directory, "checksums.txt"))
+	manifest, err := os.ReadFile(filepath.Join(directory, "checksums.txt")) // #nosec G304 G703 -- directory is the explicitly selected release fixture
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func checkReleaseChecksums(t *testing.T, directory string, expected map[string]b
 			t.Fatalf("unexpected or duplicate checksum entry: %q", line)
 		}
 		name := fields[1]
-		file, err := os.Open(filepath.Join(directory, name))
+		file, err := os.Open(filepath.Join(directory, name)) // #nosec G304 G703 -- name must match the expected release artifact set
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func checkReleaseChecksums(t *testing.T, directory string, expected map[string]b
 
 func checkLicenseReport(t *testing.T, name string) {
 	t.Helper()
-	data, err := os.ReadFile(name)
+	data, err := os.ReadFile(name) // #nosec G304 G703 -- selected release license report
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func checkLicenseReport(t *testing.T, name string) {
 
 func readArchiveBinary(t *testing.T, name string) []byte {
 	t.Helper()
-	file, err := os.Open(name)
+	file, err := os.Open(name) // #nosec G304 G703 -- selected release archive
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func readArchiveBinary(t *testing.T, name string) []byte {
 			t.Fatalf("missing archive member: %s", name)
 		}
 	}
-	if _, err := io.Copy(io.Discard, compressed); err != nil {
+	if _, err := io.Copy(io.Discard, compressed); err != nil { // #nosec G110 -- smoke test consumes trusted locally built release archives
 		t.Fatal(err)
 	}
 	return binary
@@ -219,12 +219,12 @@ func checkArchivedCommand(t *testing.T, binary []byte, version string) {
 	t.Helper()
 	directory := t.TempDir()
 	executable := filepath.Join(directory, "cress")
-	if err := os.WriteFile(executable, binary, 0o755); err != nil {
+	if err := os.WriteFile(executable, binary, 0o755); err != nil { // #nosec G306 G703 -- test binary is executable in a private temp directory
 		t.Fatal(err)
 	}
 	run := func(t *testing.T, args ...string) string {
 		t.Helper()
-		cmd := exec.CommandContext(t.Context(), executable, args...)
+		cmd := exec.CommandContext(t.Context(), executable, args...) // #nosec G204 -- execute the locally built release binary under test
 		cmd.Dir = directory
 		output, err := cmd.CombinedOutput()
 		if err != nil {

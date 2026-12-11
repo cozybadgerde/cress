@@ -112,7 +112,7 @@ func loadSnippetGroup(
 		if !utf8.Valid(data) {
 			return nil, fmt.Errorf("snippets.%s[%d]: %s must be UTF-8", group, index, source)
 		}
-		prepared = append(prepared, template.HTML(data))
+		prepared = append(prepared, template.HTML(data)) // #nosec G203 -- configured snippets are trusted publisher HTML
 	}
 	return prepared, nil
 }

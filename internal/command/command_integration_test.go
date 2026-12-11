@@ -243,7 +243,7 @@ func TestPreviewSignalProcess(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(site, "content/index.md"), []byte("+++\ntitle = 'Home'\n+++"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	process := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPreviewSignalProcess$")
+	process := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPreviewSignalProcess$") // #nosec G204 G702 -- re-execute the test binary
 	process.Env = append(os.Environ(), "CRESS_TEST_PREVIEW_SITE="+site)
 	var stderr bytes.Buffer
 	process.Stderr = &stderr
