@@ -48,6 +48,33 @@ func TestLoadRejectsIncompatibleEmbeddedAndLocalThemes_integration(t *testing.T)
 	}
 }
 
+func TestInitializedThemeDeclaresTestedCompatibility_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	if err := Init(context.Background(), site, "custom"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(site, "themes", "custom", "theme.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, _, err := ParseManifest(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Name != "custom" || manifest.Cress.Minimum != "1.1.0" {
+		t.Fatalf("initialized theme manifest = %+v", manifest)
+	}
+	if _, err := CheckCompatibility(manifest, "1.0.0"); err == nil {
+		t.Fatal("scaffold accepted an incompatible Cress version")
+	}
+	if _, err := CheckCompatibility(manifest, "1.1.0"); err != nil {
+		t.Fatalf("scaffold rejected its tested Cress version: %v", err)
+	}
+}
+
 func writeLocalTheme(t *testing.T, site, name, minimum string) {
 	t.Helper()
 	root := filepath.Join(site, "themes", name)

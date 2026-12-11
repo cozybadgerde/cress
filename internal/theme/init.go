@@ -61,11 +61,10 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 			return err
 		}
 		if relative == "theme.json" {
-			data, err = json.MarshalIndent(Manifest{Name: name, Version: "1.0.0", Cress: Compatibility{Minimum: developmentVersion, Major: 1}}, "", "  ")
+			data, err = prepareScaffoldManifest(data, name)
 			if err != nil {
 				return err
 			}
-			data = append(data, '\n')
 		}
 		if relative == "templates/shared.gohtml" {
 			data, err = insertStylesheet(data)
@@ -84,6 +83,22 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 		return fmt.Errorf("theme initialization incomplete at %s; inspect before retrying: %w", destination, err)
 	}
 	return nil
+}
+
+func prepareScaffoldManifest(source []byte, name string) ([]byte, error) {
+	manifest, warnings, err := ParseManifest(source)
+	if err != nil {
+		return nil, fmt.Errorf("embedded skeleton manifest: %w", err)
+	}
+	if len(warnings) != 0 {
+		return nil, fmt.Errorf("embedded skeleton manifest: %s", strings.Join(warnings, "; "))
+	}
+	manifest.Name = name
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode scaffold manifest: %w", err)
+	}
+	return append(data, '\n'), nil
 }
 
 func insertStylesheet(source []byte) ([]byte, error) {

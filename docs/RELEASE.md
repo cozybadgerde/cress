@@ -36,7 +36,7 @@ try a landing page and the content tour in each theme. The
 | 1 | Source is ready | Local `trunk` matches remote. No stray fixtures, generated output, or secrets in tracked or leftover files. | |
 | 2 | Scope and version are clear | Changes since the last release match the [PRD](PRD.md) and [compatibility policy](adr/0004-shared-contract-policy.md). Breaking changes, migrations, and known limits are described. | |
 | 3 | Automated and race checks are green | [Checks, CI](DEVELOPER.md#testing-and-checks), `mise run test:race`, and build pass for the release commit. Warnings make sense. | |
-| 4 | Maintainer workflow works | Following the [user guide](USER.md) and [theme developer guide](THEMES.md#create-your-first-theme): initialize a site and theme, build, preview, edit, refresh, stop. Help and errors are clear. Works offline. | |
+| 4 | Maintainer workflow works | Following the [user guide](USER.md) and [theme developer guide](THEMES.md#create-your-first-theme): initialize a site and theme, build, preview, edit, refresh, stop. Help and errors are clear. Works offline. Test the scaffold with the released Cress version in its manifest, including all page types. | |
 | 5 | Content and deployment look right | Pages, lists, images, captions, code, navigation, and English/German labels. Domain-root and URL-prefix output, metadata, sitemap, and robots. | |
 | 6 | Safety behavior works | On a test site: an invalid edit, draft preview, and a removed page give useful errors, keep the last good preview, isolate drafts, and remove stale output. | |
 | 7 | Keyboard navigation works | Tab through navigation and content links, and try the skip link. Focus is visible, order makes sense, no traps. | |
@@ -164,6 +164,13 @@ shasum -a 256 --check --ignore-missing checksums.txt
 
 If anything passes that should fail, or fails that should pass, delete the
 release and investigate before announcing it.
+
+After publishing a stable release, update `developmentVersion` in
+[`internal/theme/manifest.go`](../internal/theme/manifest.go) to that version
+for subsequent development builds. Update the compatibility tests and run the
+checks. Prereleases do not change this baseline. The scaffold's minimum in
+[`internal/theme/skeleton/theme.json`](../internal/theme/skeleton/theme.json)
+changes only when testing its compatibility warrants it.
 
 ## Reference
 

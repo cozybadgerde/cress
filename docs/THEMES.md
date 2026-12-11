@@ -36,6 +36,9 @@ code, tables, and task lists.
 
 The scaffold provides the required templates and renders all page types. It
 has minimal markup and styling, so you can add your own layouts and CSS.
+Its manifest declares the oldest Cress version tested with that scaffold,
+independently of the development-build compatibility baseline. After editing
+the theme, test it with the oldest version you intend to support.
 
 ## What a theme contains
 
