@@ -35,12 +35,14 @@ func NewCommand(deps Deps) *cli.Command {
 	}
 	defaults := scaffold.DefaultOptions()
 	return &cli.Command{
-		Name:      "cress",
-		Usage:     "Generate small static sites offline",
-		Version:   deps.Version,
-		Writer:    deps.Output,
-		ErrWriter: deps.Errors,
-		Action:    showScopeHelp,
+		Name:                            "cress",
+		Usage:                           "Generate small static sites offline",
+		Version:                         deps.Version,
+		Writer:                          deps.Output,
+		ErrWriter:                       deps.Errors,
+		Action:                          showScopeHelp,
+		EnableShellCompletion:           true,
+		ConfigureShellCompletionCommand: configureCompletion,
 		Commands: []*cli.Command{
 			{
 				Name:   "site",

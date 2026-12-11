@@ -1,0 +1,17 @@
+#compdef cress
+
+_cress_completion() {
+  local -a request options
+  request=("${(@)words[1,CURRENT-1]}")
+  if [[ "${words[CURRENT]}" == -* ]]; then
+    request+=("${words[CURRENT]}")
+  fi
+  options=("${(@f)$("${request[@]}" --generate-shell-completion 2>/dev/null)}")
+  if [[ -n "${options[1]}" ]]; then
+    _describe 'cress' options
+  else
+    _files
+  fi
+}
+
+compdef _cress_completion cress

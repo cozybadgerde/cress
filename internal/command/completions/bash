@@ -1,0 +1,18 @@
+_cress_completion() {
+  local current="${COMP_WORDS[COMP_CWORD]}"
+  local -a request=("${COMP_WORDS[@]:0:COMP_CWORD}")
+  local output line candidate
+  COMPREPLY=()
+  if [[ "$current" == -* ]]; then
+    request+=("$current")
+  fi
+  output="$("${request[@]}" --generate-shell-completion 2>/dev/null)" || return
+  while IFS= read -r line; do
+    candidate="${line%%:*}"
+    if [[ -n "$candidate" && "$candidate" == "$current"* ]]; then
+      COMPREPLY+=("$candidate")
+    fi
+  done <<< "$output"
+}
+
+complete -o default -F _cress_completion cress

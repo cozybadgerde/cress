@@ -14,6 +14,47 @@ Follow the [installation guide](INSTALL.md), then check that it works:
 cress --version
 ```
 
+## Enable shell completion
+
+Cress can complete commands and flags without network access. The following
+commands enable completion for the current shell:
+
+```bash
+source /dev/stdin <<< "$(cress completion bash)"
+```
+
+```zsh
+autoload -Uz compinit
+compinit
+source /dev/stdin <<< "$(cress completion zsh)"
+```
+
+```fish
+cress completion fish | source
+```
+
+For persistent Bash or Zsh completion, save the script and add its `source`
+line to your shell configuration. For Zsh, put the line after `compinit`.
+
+```sh
+mkdir -p "$HOME/.local/share/cress"
+cress completion bash > "$HOME/.local/share/cress/completion.bash"
+cress completion zsh > "$HOME/.local/share/cress/completion.zsh"
+```
+
+Add `source "$HOME/.local/share/cress/completion.bash"` to `~/.bashrc`, or
+`source "$HOME/.local/share/cress/completion.zsh"` to `~/.zshrc`.
+
+For Fish, save the script in its completions directory:
+
+```fish
+mkdir -p ~/.config/fish/completions
+cress completion fish > ~/.config/fish/completions/cress.fish
+```
+
+Fish loads that file when needed. Cress does not edit shell configuration.
+Regenerate a saved script when you update Cress.
+
 ## Create your site
 
 From the folder where you keep projects:
