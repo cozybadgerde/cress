@@ -180,25 +180,22 @@ func TestVersionCheckHonorsCancellation(t *testing.T) {
 	}
 }
 
-func TestVersionOfflineAndDisabled(t *testing.T) {
+func TestVersionOffline(t *testing.T) {
 	tests := []struct {
-		name     string
-		args     []string
-		disabled bool
-		want     string
-		wantErr  bool
+		name    string
+		args    []string
+		want    string
+		wantErr bool
 	}{
-		{"root version", []string{"--version"}, false, "cress version dev", false},
-		{"version", []string{"version"}, false, "cress version dev", false},
-		{"version disabled", []string{"version"}, true, "cress version dev", false},
-		{"check disabled", []string{"version", "--check"}, true, "update the container image", true},
-		{"extra argument", []string{"version", "--check", "extra"}, false, "accepts no arguments", true},
+		{"root version", []string{"--version"}, "cress version dev", false},
+		{"version", []string{"version"}, "cress version dev", false},
+		{"extra argument", []string{"version", "--check", "extra"}, "accepts no arguments", true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var output bytes.Buffer
 			cmd := command.NewCommand(command.Deps{
-				Version: "dev", Output: &output, Errors: &output, DisableVersionCheck: test.disabled,
+				Version: "dev", Output: &output, Errors: &output,
 				VersionCheckTransport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 					t.Fatal("unexpected network request")
 					return nil, nil

@@ -39,10 +39,6 @@ func showVersion(ctx context.Context, cmd *cli.Command, deps Deps) error {
 		}
 		return nil
 	}
-	if deps.DisableVersionCheck {
-		return fmt.Errorf("release checks are disabled in this build; update the container image instead")
-	}
-
 	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
 	defer cancel()
 	client := &http.Client{Timeout: releaseTimeout, Transport: deps.VersionCheckTransport}

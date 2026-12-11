@@ -28,7 +28,6 @@ type Deps struct {
 	Output                io.Writer
 	Errors                io.Writer
 	VersionCheckTransport http.RoundTripper
-	DisableVersionCheck   bool
 }
 
 // NewCommand creates the scope-first Cress CLI.

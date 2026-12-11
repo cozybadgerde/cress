@@ -10,14 +10,13 @@ Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
 Maintainers need to find out when a newer Cress release is available. Updating
 an executable in place would require platform-specific replacement and
-verification logic. Container images have their own update workflow.
+verification logic.
 
 ## Decision drivers
 
 - Keep generation and preview offline.
 - Make network access an explicit choice.
 - Let maintainers verify and install releases using the existing workflow.
-- Do not imply that a Cress release guarantees a corresponding image exists.
 
 ## Considered options
 
@@ -41,11 +40,6 @@ to obtain or interpret release information is an error. An available update
 is not an error. Generation, preview, and unrelated commands never perform
 this check.
 
-The official generator image will disable this check. Its users update the
-image through their container workflow. Its build can set the linker value
-`main.versionCheck` to `disabled`; this restriction follows that executable
-if it is copied out of the image. The image implementation owns verification
-of this restriction. Cress does not detect third-party containers.
 Theme release checks and theme provenance are separate future decisions.
 
 ## Consequences
@@ -59,4 +53,4 @@ Theme release checks and theme provenance are separate future decisions.
 
 Test offline version reporting, stable release selection across pages,
 development and prerelease versions, errors, and the absence of installation
-behavior. Test the official image restriction when the image is implemented.
+behavior.
