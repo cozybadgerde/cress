@@ -120,7 +120,7 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	}
 	defer func() { installErr = errors.Join(installErr, root.Close()) }()
 
-	if err := ensureThemeDirectory(root); err != nil {
+	if err := ensureThemeDirectory(root, "themes directory"); err != nil {
 		return err
 	}
 	if err := recoverInstall(root); err != nil {
@@ -236,7 +236,7 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	return nil
 }
 
-func ensureThemeDirectory(root *os.Root) error {
+func ensureThemeDirectory(root *os.Root, inspectName string) error {
 	info, err := root.Lstat("themes")
 	if errors.Is(err, fs.ErrNotExist) {
 		if err := root.Mkdir("themes", themeDirectoryMode); err != nil {
@@ -245,7 +245,7 @@ func ensureThemeDirectory(root *os.Root) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("inspect themes directory: %w", err)
+		return fmt.Errorf("inspect %s: %w", inspectName, err)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("themes must be a real directory, not a symlink or file")

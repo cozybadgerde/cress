@@ -31,15 +31,8 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 		return fmt.Errorf("open theme initialization site: %w", err)
 	}
 	defer func() { initErr = errors.Join(initErr, root.Close()) }()
-	info, err := root.Lstat("themes")
-	if errors.Is(err, fs.ErrNotExist) {
-		if err := root.Mkdir("themes", directoryMode); err != nil {
-			return fmt.Errorf("create themes directory: %w", err)
-		}
-	} else if err != nil {
-		return fmt.Errorf("inspect themes: %w", err)
-	} else if !info.IsDir() {
-		return fmt.Errorf("themes must be a real directory, not a symlink or file")
+	if err := ensureThemeDirectory(root, "themes"); err != nil {
+		return err
 	}
 	destination := path.Join("themes", name)
 	if err := root.Mkdir(destination, directoryMode); err != nil {

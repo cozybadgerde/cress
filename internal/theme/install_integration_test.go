@@ -50,6 +50,67 @@ func TestPrepareAndInstallThemeArchive_integration(t *testing.T) {
 	}
 }
 
+func TestInitAndInstallThemeDirectorySafety_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	prepared := prepareValidTheme(t, t.TempDir())
+	for _, operation := range []struct {
+		name string
+		run  func(string) error
+	}{
+		{name: "init", run: func(site string) error {
+			return Init(context.Background(), site, "demo")
+		}},
+		{name: "install", run: func(site string) error {
+			return Install(context.Background(), prepared, InstallOptions{
+				Site: site, Confirm: func(string, bool) (bool, error) { return true, nil },
+			})
+		}},
+	} {
+		for _, kind := range []string{"absent", "directory", "file", "symlink"} {
+			t.Run(operation.name+"/"+kind, func(t *testing.T) {
+				site := t.TempDir()
+				themes := filepath.Join(site, "themes")
+				switch kind {
+				case "directory":
+					if err := os.Mkdir(themes, 0o755); err != nil {
+						t.Fatal(err)
+					}
+				case "file":
+					if err := os.WriteFile(themes, []byte("keep"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				case "symlink":
+					if err := os.Symlink(t.TempDir(), themes); err != nil {
+						t.Fatal(err)
+					}
+				}
+				err := operation.run(site)
+				if kind == "file" || kind == "symlink" {
+					if err == nil || !strings.Contains(err.Error(), "themes must be a real directory") {
+						t.Fatalf("%s accepted %s: %v", operation.name, kind, err)
+					}
+					if kind == "file" {
+						if data, err := os.ReadFile(themes); err != nil || string(data) != "keep" {
+							t.Fatalf("%s changed themes file: %q, %v", operation.name, data, err)
+						}
+					} else if _, err := os.Stat(filepath.Join(themes, "demo")); !os.IsNotExist(err) {
+						t.Fatalf("%s changed symlink target: %v", operation.name, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(filepath.Join(themes, "demo", "theme.json")); err != nil {
+					t.Fatalf("%s did not create theme: %v", operation.name, err)
+				}
+			})
+		}
+	}
+}
+
 func TestInstallRequiresApprovalForNewThemeAndRechecksDestination_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
