@@ -60,14 +60,11 @@ With `--interactive`, Cress prompts for title, theme, language, public host,
 and deployment path in that order. It prompts only for options not supplied
 as flags. Enter accepts the default. Skipping the host leaves it unset.
 
-Interactive setup requires terminal input. It fails instead of guessing in
-CI, redirected input, piped input, or other non-terminal contexts. Invalid
-titles, themes, languages, hosts, paths, and theme-label combinations fail
-before Cress creates site files.
-
-The initialization interface is not implemented yet. It is the contract
-prepared for a later implementation, not a difference in the current
-non-interactive command.
+Interactive setup requires terminal input and output. It fails instead of
+guessing when either is redirected or unavailable. Built-in themes support
+the exact languages `en` and `de`. Invalid titles, themes, languages, hosts,
+paths, and theme-label combinations fail before Cress creates site files.
+The language changes theme labels, not the English sample content.
 
 ## Write your first page
 

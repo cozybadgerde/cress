@@ -3,23 +3,47 @@ package scaffold
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/cozybadgerde/cress/internal/content"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 //go:embed site
 var sources embed.FS
 
+// Options contains the initial site's configuration.
+type Options struct {
+	Title    string
+	Theme    string
+	Language string
+	Host     *string
+	Path     string
+}
+
+// DefaultOptions returns the standard site scaffold settings.
+func DefaultOptions() Options {
+	return Options{Title: "Your name", Theme: theme.DefaultName, Language: "en", Path: "/"}
+}
+
 // Init creates a ready-to-build site without adopting or overwriting files.
-func Init(ctx context.Context, directory, name string) (initErr error) {
-	if !theme.IsBuiltin(name) {
-		return fmt.Errorf("site init theme must be poppy, clover, or anemone, got %q", name)
+func Init(ctx context.Context, directory string, options Options) (initErr error) {
+	if !theme.IsBuiltin(options.Theme) {
+		return fmt.Errorf("site init theme must be poppy, clover, or anemone, got %q", options.Theme)
+	}
+	config, err := siteConfig(options)
+	if err != nil {
+		return err
+	}
+	if err := theme.CheckBuiltinLanguage(ctx, options.Theme, options.Language); err != nil {
+		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -72,12 +96,11 @@ func Init(ctx context.Context, directory, name string) (initErr error) {
 		if entry.IsDir() {
 			return root.Mkdir(relative, 0o755)
 		}
-		data, err := sources.ReadFile(source)
-		if err != nil {
-			return err
-		}
+		var data []byte
 		if relative == "cress.toml" {
-			data, err = selectTheme(data, name)
+			data = config
+		} else {
+			data, err = sources.ReadFile(source)
 			if err != nil {
 				return err
 			}
@@ -95,10 +118,38 @@ func Init(ctx context.Context, directory, name string) (initErr error) {
 	return nil
 }
 
-func selectTheme(source []byte, name string) ([]byte, error) {
-	const anchor = `name = "poppy"`
-	if count := strings.Count(string(source), anchor); count != 1 {
-		return nil, fmt.Errorf("embedded cress.toml: expected exactly one theme-name anchor, found %d", count)
+func siteConfig(options Options) ([]byte, error) {
+	source, err := sources.ReadFile("site/cress.toml")
+	if err != nil {
+		return nil, err
 	}
-	return []byte(strings.Replace(string(source), anchor, `name = "`+name+`"`, 1)), nil
+	values := []struct{ anchor, key, value string }{
+		{`title = "Your name"`, "title", options.Title},
+		{`name = "poppy"`, "name", options.Theme},
+		{`language = "en"`, "language", options.Language},
+		{`path = "/"`, "path", options.Path},
+	}
+	if options.Host != nil {
+		values = append(values, struct{ anchor, key, value string }{
+			`# host = "https://example.org"`, "host", *options.Host,
+		})
+	}
+	result := string(source)
+	for _, value := range values {
+		if !utf8.ValidString(value.value) {
+			return nil, fmt.Errorf("%s must be UTF-8", value.key)
+		}
+		if strings.Count(result, value.anchor) != 1 {
+			return nil, fmt.Errorf("embedded cress.toml: expected exactly one %s anchor", value.key)
+		}
+		encoded, err := json.Marshal(value.value)
+		if err != nil {
+			return nil, fmt.Errorf("encode %s: %w", value.key, err)
+		}
+		result = strings.Replace(result, value.anchor, value.key+" = "+string(encoded), 1)
+	}
+	if _, _, err := content.ParseConfig([]byte(result)); err != nil {
+		return nil, fmt.Errorf("validate site options: %w", err)
+	}
+	return []byte(result), nil
 }

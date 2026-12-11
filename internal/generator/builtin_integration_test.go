@@ -12,12 +12,18 @@ import (
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
+func initOptions(name string) scaffold.Options {
+	options := scaffold.DefaultOptions()
+	options.Theme = name
+	return options
+}
+
 func TestAnemoneImageFreePagesAndLocalizedPrefix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
 	}
 	site := t.TempDir()
-	if err := scaffold.Init(context.Background(), site, "anemone"); err != nil {
+	if err := scaffold.Init(context.Background(), site, initOptions("anemone")); err != nil {
 		t.Fatal(err)
 	}
 	config := "[site]\nlanguage = 'de'\npath = '/company/'\n[theme]\nname = 'anemone'\n"
@@ -110,7 +116,7 @@ func TestBuiltinIdentityHomeLink(t *testing.T) {
 		} {
 			t.Run(name+"/"+fixture.name, func(t *testing.T) {
 				site := t.TempDir()
-				if err := scaffold.Init(context.Background(), site, name); err != nil {
+				if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 					t.Fatal(err)
 				}
 				config := "[theme]\nname = '" + name + "'\n[site]\npath = '/company/'\n" + fixture.metadata
@@ -233,7 +239,7 @@ func TestBuiltinScaffoldBuildsInSupportedLanguages(t *testing.T) {
 		for _, language := range []string{"en", "de"} {
 			t.Run(themeName+"/"+language, func(t *testing.T) {
 				site := t.TempDir()
-				if err := scaffold.Init(context.Background(), site, themeName); err != nil {
+				if err := scaffold.Init(context.Background(), site, initOptions(themeName)); err != nil {
 					t.Fatal(err)
 				}
 				configPath := filepath.Join(site, "cress.toml")
@@ -279,7 +285,7 @@ func TestBuiltinCompletePageStructure(t *testing.T) {
 	}
 	for _, name := range []string{"poppy", "clover", "anemone"} {
 		site := t.TempDir()
-		if err := scaffold.Init(context.Background(), site, name); err != nil {
+		if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 			t.Fatal(err)
 		}
 		config, err := os.ReadFile(filepath.Join(site, "cress.toml"))
@@ -372,7 +378,7 @@ func TestBuiltinLinkPreviewsAndProfile(t *testing.T) {
 	}
 	for _, name := range []string{"poppy", "clover", "anemone"} {
 		site := t.TempDir()
-		if err := scaffold.Init(context.Background(), site, name); err != nil {
+		if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 			t.Fatal(err)
 		}
 		config := "[site]\ntitle = 'Shop & Co'\nhost = 'https://example.org'\npath = '/company/'\n[theme]\nname = '" + name + "'\n" +
@@ -436,7 +442,7 @@ func TestBuiltinPagination(t *testing.T) {
 	}
 	for _, name := range []string{"poppy", "clover", "anemone"} {
 		site := t.TempDir()
-		if err := scaffold.Init(context.Background(), site, name); err != nil {
+		if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 			t.Fatal(err)
 		}
 		config := "[site]\nhost = 'https://example.org'\n[theme]\nname = '" + name + "'\n[list]\nper_page = 1\n"

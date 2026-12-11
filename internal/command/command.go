@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/urfave/cli/v3"
+	"golang.org/x/term"
 
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/preview"
@@ -22,12 +23,17 @@ const directoryArgsUsage = "[directory]"
 // Deps supplies version information and command output destinations.
 type Deps struct {
 	Version string
+	Input   io.Reader
 	Output  io.Writer
 	Errors  io.Writer
 }
 
 // NewCommand creates the scope-first Cress CLI.
 func NewCommand(deps Deps) *cli.Command {
+	if deps.Input == nil {
+		deps.Input = os.Stdin
+	}
+	defaults := scaffold.DefaultOptions()
 	return &cli.Command{
 		Name:      "cress",
 		Usage:     "Generate small static sites offline",
@@ -43,8 +49,18 @@ func NewCommand(deps Deps) *cli.Command {
 				Commands: []*cli.Command{
 					{
 						Name: "init", Usage: "Create a new sample site in a new or empty directory",
-						ArgsUsage: directoryArgsUsage, Action: initSite,
-						Flags: []cli.Flag{&cli.StringFlag{Name: "theme", Value: theme.DefaultName, Usage: "Built-in theme: poppy, clover, or anemone"}},
+						ArgsUsage: directoryArgsUsage,
+						Action: func(ctx context.Context, command *cli.Command) error {
+							return initSite(ctx, command, deps.Input)
+						},
+						Flags: []cli.Flag{
+							&cli.StringFlag{Name: "title", Value: defaults.Title, Usage: "Site title"},
+							&cli.StringFlag{Name: "theme", Value: defaults.Theme, Usage: "Built-in theme: poppy, clover, or anemone"},
+							&cli.StringFlag{Name: "language", Value: defaults.Language, Usage: "Site language and theme labels"},
+							&cli.StringFlag{Name: "host", Usage: "Public HTTP or HTTPS origin"},
+							&cli.StringFlag{Name: "path", Value: defaults.Path, Usage: "Deployment path"},
+							&cli.BoolFlag{Name: "interactive", Aliases: []string{"i"}, Usage: "Prompt for options not supplied as flags"},
+						},
 					},
 					{
 						Name:      "build",
@@ -83,7 +99,7 @@ func showScopeHelp(ctx context.Context, command *cli.Command) error {
 	return cli.ShowSubcommandHelp(command)
 }
 
-func initSite(ctx context.Context, command *cli.Command) error {
+func initSite(ctx context.Context, command *cli.Command, input io.Reader) error {
 	if command.Args().Len() > 1 {
 		return fmt.Errorf("site init accepts at most one directory")
 	}
@@ -91,7 +107,25 @@ func initSite(ctx context.Context, command *cli.Command) error {
 	if command.Args().Present() {
 		directory = command.Args().First()
 	}
-	if err := scaffold.Init(ctx, directory, command.String("theme")); err != nil {
+	options := scaffold.Options{
+		Title: command.String("title"), Theme: command.String("theme"),
+		Language: command.String("language"), Path: command.String("path"),
+	}
+	if command.IsSet("host") {
+		host := command.String("host")
+		options.Host = &host
+	}
+	if command.Bool("interactive") {
+		in, inOK := input.(*os.File)
+		out, outOK := command.Root().Writer.(*os.File)
+		if !inOK || !outOK || !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
+			return fmt.Errorf("interactive site initialization requires terminal input and output")
+		}
+		if err := promptSiteOptions(input, command.Root().Writer, command, &options); err != nil {
+			return err
+		}
+	}
+	if err := scaffold.Init(ctx, directory, options); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(command.Root().Writer, "Created site in %s.\nEdit its cress.toml and content/, then run: cress site build %q\n", directory, directory); err != nil {

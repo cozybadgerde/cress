@@ -75,8 +75,8 @@ option.
 
 If interactive input is unavailable, fail before prompting or creating files.
 The interface requires a terminal for standard input and standard output.
-Redirected input, piped input, CI, and other non-terminal contexts do not
-silently select defaults.
+Redirected input or output and other non-terminal contexts do not silently
+select defaults.
 
 ### Validation
 
@@ -132,13 +132,11 @@ change preview draft visibility, download files, or deploy output.
 - Bad, because interactive setup requires terminal input, so terminals used
   for automation must pass flags explicitly.
 
-Implementation remains outside the 1.2.0 milestone unless the milestone
-decision changes. This ADR records the interface and scaffold contract for
-that implementation.
+Implementation is included in the 1.2.0 milestone.
 
 ## Confirmation
 
-When implementation starts, verify flag-only initialization, interactive
+Verify flag-only initialization, interactive
 initialization, skipped defaults, mixed flags and prompts, unavailable
 terminal input, invalid values, nonempty targets, and preservation of the
 existing sample scaffold.

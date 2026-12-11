@@ -13,6 +13,12 @@ import (
 	"github.com/cozybadgerde/cress/internal/scaffold"
 )
 
+func initOptions(name string) scaffold.Options {
+	options := scaffold.DefaultOptions()
+	options.Theme = name
+	return options
+}
+
 func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
@@ -20,7 +26,7 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 	for _, name := range []string{"poppy", "clover", "anemone"} {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
-			if err := scaffold.Init(context.Background(), site, name); err != nil {
+			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 				t.Fatal(err)
 			}
 			result, err := generator.Build(context.Background(), site)
@@ -91,7 +97,7 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := scaffold.Init(context.Background(), site, name); err == nil {
+			if err := scaffold.Init(context.Background(), site, initOptions(name)); err == nil {
 				t.Fatal("nonempty site overwritten")
 			}
 			after, err := os.ReadFile(filepath.Join(site, "cress.toml"))
@@ -109,7 +115,7 @@ func TestInitializedConfigOptionalExamples(t *testing.T) {
 	for _, name := range []string{"poppy", "clover", "anemone"} {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
-			if err := scaffold.Init(context.Background(), site, name); err != nil {
+			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 				t.Fatal(err)
 			}
 			data, err := os.ReadFile(filepath.Join(site, "cress.toml"))
@@ -178,7 +184,7 @@ func TestInitRefusesUnsafeTargetsAndCancellation(t *testing.T) {
 			if kind == "cancelled" {
 				cancel()
 			}
-			err := scaffold.Init(ctx, target, name)
+			err := scaffold.Init(ctx, target, initOptions(name))
 			if err == nil || (kind == "cancelled" && !errors.Is(err, context.Canceled)) {
 				t.Fatalf("unsafe initialization accepted: %v", err)
 			}

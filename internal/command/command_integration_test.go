@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cozybadgerde/cress/internal/command"
+	"github.com/cozybadgerde/cress/internal/content"
 )
 
 func TestBuildCommand(t *testing.T) {
@@ -97,9 +98,13 @@ func TestSiteInitCommand(t *testing.T) {
 			if err := cmd.Run(context.Background(), args); err != nil {
 				t.Fatal(err)
 			}
-			config, err := os.ReadFile(filepath.Join(site, "cress.toml"))
-			if err != nil || !strings.Contains(string(config), `name = "`+name+`"`) {
-				t.Fatalf("selected theme: %s, %v", config, err)
+			data, err := os.ReadFile(filepath.Join(site, "cress.toml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			config, _, err := content.ParseConfig(data)
+			if err != nil || config.Theme != name {
+				t.Fatalf("selected theme: %s, %v", config.Theme, err)
 			}
 			if !strings.Contains(stdout.String(), "Created site in") {
 				t.Fatalf("missing initialization message: %s", stdout.String())
@@ -113,6 +118,72 @@ func TestSiteInitCommand(t *testing.T) {
 			cmd = command.NewCommand(command.Deps{Version: "dev", Output: &stdout, Errors: &stderr})
 			if err := cmd.Run(context.Background(), args); err == nil || stdout.Len() != 0 {
 				t.Fatalf("existing target accepted or reported success: %v, %s", err, stdout.String())
+			}
+		})
+	}
+}
+
+func TestSiteInitOptions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := filepath.Join(t.TempDir(), "site")
+	args := []string{"cress", "site", "init", "--title", `O'Reilly "Shop"`, "--theme", "clover",
+		"--language", "de", "--host", "https://example.org", "--path", "/shop/", site}
+	var output bytes.Buffer
+	cmd := command.NewCommand(command.Deps{Version: "dev", Output: &output, Errors: &output})
+	if err := cmd.Run(context.Background(), args); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(site, "cress.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, _, err := content.ParseConfig(data)
+	if err != nil || config.Site.Title != `O'Reilly "Shop"` || config.Theme != "clover" ||
+		config.Site.Language != "de" || config.Host != "https://example.org" || config.Site.URL != "/shop/" {
+		t.Fatalf("config = %+v, error = %v", config, err)
+	}
+	output.Reset()
+	cmd = command.NewCommand(command.Deps{Version: "dev", Output: &output, Errors: &output})
+	if err := cmd.Run(context.Background(), []string{"cress", "site", "build", site}); err != nil {
+		t.Fatalf("build initialized site: %v", err)
+	}
+	page, err := os.ReadFile(filepath.Join(site, "public", "index.html"))
+	if err != nil || !strings.Contains(string(page), `href="/shop/offers/"`) ||
+		!strings.Contains(string(page), `lang="de"`) {
+		t.Fatalf("localized site: %v", err)
+	}
+}
+
+func TestSiteInitInvalidOptionsLeaveTargetUntouched(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	tests := [][]string{
+		{"--title", " "},
+		{"--theme", "unknown"},
+		{"--language", "bad_tag"},
+		{"--language", "en-US"},
+		{"--host", ""},
+		{"--host", "https://example.org/path"},
+		{"--path", "/../"},
+		{"--interactive"},
+	}
+	for _, flags := range tests {
+		t.Run(strings.Join(flags, " "), func(t *testing.T) {
+			site := filepath.Join(t.TempDir(), "site")
+			var output bytes.Buffer
+			cmd := command.NewCommand(command.Deps{
+				Version: "dev", Input: strings.NewReader("\n\n\n\n\n"), Output: &output, Errors: &output,
+			})
+			args := append([]string{"cress", "site", "init"}, flags...)
+			args = append(args, site)
+			if err := cmd.Run(context.Background(), args); err == nil {
+				t.Fatal("invalid options accepted")
+			}
+			if _, err := os.Lstat(site); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("target created or inaccessible: %v", err)
 			}
 		})
 	}

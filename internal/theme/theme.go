@@ -20,6 +20,35 @@ const DefaultName = "poppy"
 // IsBuiltin reports which complete themes ship with the executable.
 func IsBuiltin(name string) bool { return name == "poppy" || name == "clover" || name == "anemone" }
 
+// CheckBuiltinLanguage verifies that a bundled theme has all its English label keys.
+func CheckBuiltinLanguage(ctx context.Context, name, language string) error {
+	if !IsBuiltin(name) {
+		return fmt.Errorf("unknown built-in theme %q", name)
+	}
+	source, err := fs.Sub(embedded, "builtin/"+name)
+	if err != nil {
+		return err
+	}
+	base, _, err := loadPackage(ctx, source, Request{Name: name, Language: "en", Prefix: "/"})
+	if err != nil {
+		return err
+	}
+	selected, _, err := loadPackage(ctx, source, Request{Name: name, Language: language, Prefix: "/"})
+	if err != nil {
+		return err
+	}
+	for key := range base.labels {
+		label, err := selected.Label(key)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(label) == "" {
+			return fmt.Errorf("theme %s: label %q is empty for exact language %q", name, key, language)
+		}
+	}
+	return nil
+}
+
 var requiredTemplateNames = [...]string{"page.gohtml", "landing.gohtml", "list.gohtml", "404.gohtml"}
 
 // RequiredTemplateNames returns a copy of the required page template names.
