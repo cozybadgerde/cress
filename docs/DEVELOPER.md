@@ -167,6 +167,17 @@ Unit tests are the default. Integration tests cover real filesystem or
 process boundaries. A persistent browser or end-to-end suite is outside
 the initial scope.
 
+The regular and race test tasks disable caching, shuffle test order, and
+limit each package to 120 seconds. On failure, Go reports the shuffle seed.
+To reproduce an order, replace the seed and package in this example:
+
+```sh
+go test -count=1 -shuffle=12345 -timeout=120s ./internal/preview
+```
+
+Add `-race` when reproducing a race test failure. The separate release
+archive smoke test retains its five-minute timeout.
+
 Run `go test -short ./...` to skip filesystem integration tests. Schema
 tests compare representative parsed TOML values with runtime validation
 without downloading schemas or using an external validation service.
