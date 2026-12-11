@@ -250,7 +250,8 @@ hosting provider's tools.
 
 Cress manages `public/` and the hidden `.cress/` folder for you. Don't edit
 or delete them by hand. Read [keeping your output safe](#keeping-your-output-safe)
-to learn why.
+to learn why. For hosting and deployment options, see the
+[hosting guide](HOSTING.md).
 
 ### Run external checks
 
@@ -328,7 +329,8 @@ cp -i ../cress-container-example/Dockerfile \
 Review any existing files before replacing them. If you already have a
 `.dockerignore`, merge the rules instead of discarding your existing rules.
 The example site is separate from your content and can be removed when no
-longer needed.
+longer needed. The [hosting guide](HOSTING.md#use-caddy-instead-of-nginx)
+also shows how to use Caddy instead.
 
 ## Choosing a theme
 

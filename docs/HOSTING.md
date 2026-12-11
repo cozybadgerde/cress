@@ -1,0 +1,219 @@
+# Hosting a Cress site
+
+Cress builds static files; it does not deploy them. This guide shows ways to
+publish a completed build using containers, a virtual machine (VM), GitHub
+Pages, or a shared host. The commands and server settings below are examples:
+adapt the domain, paths, accounts, and permissions to your host.
+
+## Before publishing
+
+Set `[site] host` in `cress.toml` to the public origin, such as
+`https://example.com`. Set `[site] path` to `/` for a domain-root site or
+the public prefix, such as `/mysite/`, for a site below that path. Cress
+places the output directly in `public/` even for a non-root path. Your host
+must map the prefix to those files.
+
+Run `cress site build` and stop if it fails. Add any
+[external checks](USER.md#run-external-checks) before deployment. A failed
+post-build check does not restore the previous local `public/`.
+
+Publish the contents of `public/`, not the containing folder. Never publish
+the private `.cress/` directory, source files, or
+`public/.cress-output.json`, the local ownership marker. Keep both local
+ownership records unchanged. Include any other hidden files your site needs,
+such as files under `.well-known/`, if your host supports them.
+
+Check the home page, a nested page, and an asset after deployment. Request a
+missing page and confirm the generated `404.html` is shown with HTTP status
+404. Also check HTTPS, redirects, and any configured path prefix. Do not use
+`cress site preview` as a production server.
+
+## Containers
+
+The scaffolded `Dockerfile` uses Nginx to serve the prebuilt site. Install
+Docker, start its daemon, and run these commands from the site folder:
+
+```sh
+cress site build && docker build --pull -t my-site . &&
+docker run --rm -p 127.0.0.1:8080:8080 my-site
+```
+
+Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The
+[user guide](USER.md#serve-a-build-in-a-container) explains how to add the
+scaffold files to an existing site. This image serves HTTP at the domain
+root; configure HTTPS outside it.
+
+### Use Caddy instead of Nginx
+
+To serve the site directly with Caddy, replace the scaffolded `Dockerfile`
+with:
+
+```dockerfile
+FROM caddy:2-alpine
+
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY public/ /srv/site/
+```
+
+Create `Caddyfile` in the site folder:
+
+```text
+:8080 {
+    root * /srv/site
+    error /.cress-output.json 404
+    file_server
+
+    handle_errors 404 {
+        rewrite * /404.html
+        file_server
+    }
+}
+```
+
+Add `!Caddyfile` on a new line at the end of `.dockerignore` so Docker can
+read the configuration. Keep the other rules: they exclude source files,
+private state, and the output marker from the build context. Caddy does not
+use `nginx.conf`; keep it if you want to switch back. Stop the old container,
+then run the build and run commands above. Caddy serves the site
+at `http://127.0.0.1:8080/`, including directory indexes and the generated
+404 page. Unlike the scaffolded Nginx image, the standard Caddy image runs
+as root by default.
+
+To use Caddy's automatic HTTPS directly, replace `:8080` in the Caddyfile with
+your public domain and set `[site] host` to its HTTPS origin. Point DNS to the
+host, make TCP ports 80 and 443 reachable, and let Caddy contact its
+certificate authority. Stop the old container, then rebuild and run it with
+persistent Caddy data:
+
+```sh
+cress site build && docker build --pull -t my-site . &&
+docker run --rm -p 80:80 -p 443:443 \
+  -v caddy_data:/data -v caddy_config:/config my-site
+```
+
+Caddy stores certificates and private keys in `/data`. Back up that volume
+securely and retain it across container replacements. See
+[automatic HTTPS](https://caddyserver.com/docs/automatic-https) and the
+[Caddy image documentation](https://hub.docker.com/_/caddy) for requirements
+and persistent storage.
+
+For either image, rebuild after each successful Cress build and replace the
+running container. Keep a tagged previous image for rollback; replacement may
+briefly interrupt requests. Base image tags can change, so use `--pull` for
+updates or pin a digest when reproducibility matters. Both examples serve a
+domain-root site. A non-root `[site] path` requires additional server or
+proxy configuration to map the prefix and preserve it in redirects. For
+reverse-proxy setups, see the
+[Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) and
+[Nginx](https://docs.nginx.com/nginx/admin-guide/web-server/reverse-proxy/)
+documentation.
+
+## Web server on a VM
+
+Apache HTTP Server, Nginx, and Caddy can serve Cress's static output.
+Configure your server's document root, directory indexes, HTTPS, and 404
+handling to match your site and hosting environment. See the documentation
+for [Apache](https://httpd.apache.org/docs/2.4/),
+[Nginx](https://nginx.org/en/docs/), and
+[Caddy](https://caddyserver.com/docs/).
+
+## GitHub Pages
+
+Enable GitHub Pages for the repository and choose **GitHub Actions** as the
+publishing source. Repository visibility and plan requirements depend on
+GitHub; see its [Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+
+For `https://OWNER.github.io/`, set `[site] host` to
+`https://OWNER.github.io` and `[site] path` to `/`. For a project site at
+`https://OWNER.github.io/REPOSITORY/`, use the same host and set the path
+to `/REPOSITORY/`. Use the actual public origin and path for a custom domain.
+GitHub documents [custom domains and HTTPS](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site).
+
+The following workflow builds the site from the repository root and deploys
+only after the build succeeds. Save it as `.github/workflows/pages.yml`.
+Replace `main` if your publishing branch has another name. The example builds
+Cress from its versioned Go source; choose a Cress version that supports your
+site and update the Go version as required by that release.
+
+```yaml
+name: Publish site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Install Cress from source
+        run: go install github.com/cozybadgerde/cress/cmd/cress@v1.1.0
+      - name: Build site
+        run: '"$(go env GOPATH)/bin/cress" site build'
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public/
+      - uses: actions/deploy-pages@v4
+        id: deployment
+```
+
+The upload action's v4 archive excludes hidden files, including the ownership
+marker. If your site needs hidden output such as `.well-known/`, use a custom
+artifact workflow that includes the required files while excluding the
+marker. See [GitHub's custom workflow instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+and the [artifact requirements](https://github.com/actions/upload-pages-artifact/tree/v4#artifact-validation).
+Installing Go and Cress in the workflow uses the network; generation remains
+offline.
+
+GitHub Pages serves directory indexes and supports a
+[custom 404 page](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site).
+Check both for your site after deployment. Each successful deployment replaces
+the Pages site; rebuild and redeploy a previous known-good source revision to
+roll back. Preserve any external inputs needed to reproduce that revision.
+
+## Shared hosting with SFTP
+
+Get the provider's SFTP host, account, host key, document-root path, and
+HTTPS setup instructions. Verify the host key before uploading. Set the
+public origin and path in `cress.toml` to match the provider's domain or
+subdirectory, then build and check the site locally.
+
+Use an SFTP client to upload the contents of `public/` into a new, empty
+release directory. Include needed hidden files but exclude the ownership
+marker. Do not upload `.cress/` or the authoring sources. Upload outside the
+active document root where the provider allows it, then use its supported
+release or document-root switch after checking the complete upload.
+
+Keep the previous release or a verified backup for rollback. Remove old
+releases only after checking that they belong to this site and are no longer
+needed. Avoid overwriting a live directory file by file: visitors can see a
+mixture of releases, removed pages can remain accessible, and an interrupted
+upload can leave an incomplete site. If the provider cannot switch complete
+releases, ask about its backup, maintenance, stale-file cleanup, and restore
+procedure before publishing.
+
+Configure directory indexes, HTTPS, and `404.html` through the provider's
+controls or its documented server configuration. Confirm the missing-page
+response has status 404, not 200. Provider support for subdirectories,
+custom domains, and atomic switches varies; check its documentation.
+
+Public certificate issuance, GitHub Pages deployment, remote SFTP,
+and provider-specific release switches must be verified on your own host.

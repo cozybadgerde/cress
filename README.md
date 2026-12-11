@@ -69,6 +69,7 @@ The [product requirements](docs/PRD.md#scope) define the scope.
 Guides:
 
 - [User guide](docs/USER.md): create, write, preview, and publish a site.
+- [Hosting guide](docs/HOSTING.md): serve and deploy completed sites.
 - [Installation guide](docs/INSTALL.md): download and verify Cress.
 - [Content guide](docs/CONTENT.md): write good pages in Markdown.
 - [Theme developer guide](docs/THEMES.md): build your own theme.
