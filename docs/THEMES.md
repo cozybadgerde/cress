@@ -84,8 +84,9 @@ why instead. Symlinks and special files anywhere in a theme fail too.
 - Cress loads the theme only if its major version equals `cress.major` and it
   is at least `cress.minimum`. A prerelease such as `1.2.0-rc.1` doesn't meet
   a minimum of `1.2.0`.
-- Development builds of Cress report `dev` and check against a
-  [baseline version](../internal/theme/manifest.go), with a warning.
+- Development builds of Cress report `dev` and check against the latest
+  stable release as their [baseline](../internal/theme/manifest.go), with a
+  warning.
 - Unknown fields produce a warning. Invalid known fields fail.
 
 The [manifest schema](../schemas/theme.schema.json) lists the allowed values.

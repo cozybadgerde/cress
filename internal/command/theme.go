@@ -1,0 +1,134 @@
+package command
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/urfave/cli/v3"
+	"golang.org/x/term"
+
+	"github.com/cozybadgerde/cress/internal/content"
+	"github.com/cozybadgerde/cress/internal/render"
+	"github.com/cozybadgerde/cress/internal/theme"
+)
+
+func listThemes(ctx context.Context, command *cli.Command) error {
+	if command.Args().Len() > 1 {
+		return fmt.Errorf("theme list accepts at most one site directory")
+	}
+	directory := "."
+	if command.Args().Present() {
+		directory = command.Args().First()
+	}
+	config, warnings, err := content.LoadConfig(ctx, directory)
+	if err != nil {
+		return err
+	}
+	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil {
+		return err
+	}
+	themes, err := theme.List(ctx, directory)
+	if err != nil {
+		return err
+	}
+	selected := config.Theme
+	if selected == "" {
+		selected = theme.DefaultName
+	}
+	if _, err := fmt.Fprintf(command.Root().Writer, "Selected theme: %s\nAvailable themes:\n", selected); err != nil {
+		return fmt.Errorf("report selected theme: %w", err)
+	}
+	for _, available := range themes {
+		marker := " "
+		if available.Name == selected {
+			marker = "*"
+		}
+		source := "local"
+		if available.Builtin && available.Local {
+			source = "built-in, local override"
+		} else if available.Builtin {
+			source = "built-in"
+		}
+		if _, err := fmt.Fprintf(command.Root().Writer, "%s %s (%s)\n", marker, available.Name, source); err != nil {
+			return fmt.Errorf("report available themes: %w", err)
+		}
+	}
+	return nil
+}
+
+func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
+	if command.Args().Len() < 1 || command.Args().Len() > 2 {
+		return fmt.Errorf("theme install requires a ZIP URL or path and accepts an optional site directory")
+	}
+	directory := "."
+	if command.Args().Len() == 2 {
+		directory = command.Args().Get(1)
+	}
+	config, configWarnings, err := content.LoadConfig(ctx, directory)
+	if err != nil {
+		return err
+	}
+	if err := reportThemeWarnings(command.Root().ErrWriter, configWarnings); err != nil {
+		return err
+	}
+	prepared, warnings, err := theme.PrepareInstall(ctx, theme.InstallRequest{
+		Source: command.Args().First(), Version: command.Root().Version,
+		Language: config.Site.Language, Transport: deps.ThemeInstallTransport,
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := render.NewPackageRenderer(prepared.Package()); err != nil {
+		return fmt.Errorf("validate theme %s templates and labels: %w", prepared.Name(), err)
+	}
+	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil {
+		return err
+	}
+	if err := theme.Install(ctx, prepared, theme.InstallOptions{
+		Site: directory,
+		ConfirmOverwrite: func(name string) (bool, error) {
+			return promptThemeOverwrite(deps.Input, command.Root().Writer, name)
+		},
+	}); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(command.Root().Writer, "Installed theme %s in themes/%s/.\n",
+		prepared.Name(), prepared.Name()); err != nil {
+		return fmt.Errorf("report theme installation: %w", err)
+	}
+	return nil
+}
+
+func promptThemeOverwrite(input io.Reader, output io.Writer, name string) (bool, error) {
+	in, inOK := input.(*os.File)
+	out, outOK := output.(*os.File)
+	if !inOK || !outOK || !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
+		return false, fmt.Errorf("replacing theme %s requires terminal input and output", name)
+	}
+	return readThemeOverwriteConfirmation(input, output, name)
+}
+
+func readThemeOverwriteConfirmation(input io.Reader, output io.Writer, name string) (bool, error) {
+	if _, err := fmt.Fprintf(output, "Replace existing theme %s? [y/N]: ", name); err != nil {
+		return false, fmt.Errorf("write theme replacement prompt: %w", err)
+	}
+	answer, err := bufio.NewReader(input).ReadString('\n')
+	if err != nil {
+		return false, fmt.Errorf("read theme replacement confirmation: %w", err)
+	}
+	answer = strings.TrimSpace(answer)
+	return strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes"), nil
+}
+
+func reportThemeWarnings(output io.Writer, warnings []string) error {
+	for _, warning := range warnings {
+		if _, err := fmt.Fprintf(output, "warning: %s\n", warning); err != nil {
+			return fmt.Errorf("report theme warning: %w", err)
+		}
+	}
+	return nil
+}

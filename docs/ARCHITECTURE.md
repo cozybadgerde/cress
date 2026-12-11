@@ -5,10 +5,10 @@ decision rationale.
 
 ## System context
 
-Cress is a single executable. A maintainer runs it locally or in CI to turn
-a site project into static files without network access. The explicitly
-invoked release check may contact GitHub. Deployment, hosting, and theme
-downloads stay outside Cress.
+Cress is a single executable. Generation uses local inputs and embedded
+themes, so builds and previews work without network access. The explicit
+release check may contact GitHub, and `cress theme install` may fetch a theme
+archive over HTTPS. Deployment and hosting stay outside Cress.
 
 ```text
                  site project
@@ -18,6 +18,9 @@ downloads stay outside Cress.
   maintainer --> cress executable --> deployable output --> external deployment
                  (built-in themes,
                   skeleton embedded)
+                       ^
+                       | explicit theme install only
+                 HTTPS theme archive
                        |
                        v
                private preview output --> local browser
@@ -213,6 +216,7 @@ watcher and server before verified session cleanup.
 | Recovery | Restore verified output or stop with guidance. Never guess destructive repairs. | [ADR 0010](adr/0010-staged-output-and-ownership.md) |
 | Drafts | Draft visibility is per build or session and never leaks into deployable output. | [ADR 0010](adr/0010-staged-output-and-ownership.md) |
 | Themes | Templates are trusted, not sandboxed. Helpers expose no filesystem, network, environment, or shell access. | [ADR 0008](adr/0008-rendering-and-template-trust-boundary.md) |
+| Theme installation | Only an explicit install command fetches HTTPS ZIP archives. Builds and previews remain offline. | [ADR 0023](adr/0023-external-theme-distribution.md) |
 | Authored content | Markdown and raw HTML are trusted and not sanitized. Authored HTML URLs pass through unchanged. | [ADR 0015](adr/0015-trusted-markdown-and-raw-html.md) |
 | Publication | Only page output, generated metadata, assets, and designated public theme assets are published. | [ADR 0003](adr/0003-content-tree-and-routes.md) |
 

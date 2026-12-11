@@ -1,8 +1,8 @@
-# Distribute external themes through documentation and archives
+# Discover and install external themes
 
 Status: accepted.
 
-Date: 2026-11-11.
+Date: 2026-12-11.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
@@ -10,69 +10,83 @@ Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
 Cozy Badger maintains themes outside the executable in
 [cress-themes](https://github.com/cozybadgerde/cress-themes). Maintainers
-need to find these themes and install them into a site's `themes/` folder.
+need to see which themes are available and install one into a site's
+`themes/` folder.
 
-Installing a theme now means cloning the collection and copying a folder.
-Common mistakes are symlinked folders, which Cress rejects, and updates that
-merge files instead of replacing the package. Compatibility is checked only
-when the site builds.
+Installing a theme by hand means downloading, extracting, and copying a
+folder. This can leave incomplete packages, merge updates with old files, or
+install a theme that is incompatible with the current Cress version.
 
-[ADR 0007](0007-theme-packages-and-integration.md) states that maintainers
-obtain and update local packages separately and that Cress does not download
-them. [ADR 0008](0008-rendering-and-template-trust-boundary.md) treats theme
-templates as trusted code.
+[ADR 0007](0007-theme-packages-and-integration.md) defines complete local
+packages and local-over-built-in resolution. [ADR 0008](0008-rendering-and-template-trust-boundary.md)
+treats theme templates as trusted code.
 
 ## Decision drivers
 
 - Keep generation and preview offline.
 - Keep installation simple for non-technical maintainers.
-- Avoid network code, package indexes, and release processes in Cress
-  without a demonstrated need.
+- Fetch remote archives only after an explicit install command. Do not add a
+  remote catalogue or automatic updates.
+- Require confirmation before replacing an existing local theme.
 - Don't suggest that Cress vouches for code it installs.
 
 ## Considered options
 
 - Document the collection and publish one archive per theme.
-- Add a local `cress theme add` command that validates and copies a folder or
-  archive.
-- Add a `cress theme install` command that downloads a named theme from a
-  Cozy Badger index and verifies its checksum.
+- Add commands that inventory built-in and local theme names and install a
+  ZIP archive from a local path or HTTPS URL.
+- Add an install command that downloads a named theme from a Cozy Badger
+  index and verifies its checksum.
 
 ## Decision outcome
 
-Chosen option: "Document the collection and publish one archive per theme",
-because it removes the need for Git without adding code or maintenance to
-Cress, and leaves ADR 0007 unchanged.
+Chosen option: "Add commands that inventory themes and install a ZIP
+archive", because maintainers can install complete packages without
+extracting and copying files by hand.
 
-The [user guide](../USER.md#choosing-a-theme) links to the collection.
-The collection owns its catalogue, installation steps, and releases. Each
-release publishes one archive per theme that contains the complete theme
-folder, so maintainers download and extract one theme without Git.
-Updates replace the whole folder.
+`cress theme list [site-directory]` lists built-in theme names and local
+theme directory names. It shows the selected theme and identifies local
+themes that override built-in names. Listing is an inventory, not package
+validation.
 
-Cress gets no install, download, or theme index command. Build and preview
-continue to read only local themes and check compatibility before rendering.
+`cress theme install <URL-or-path> [site-directory]` accepts a local ZIP
+archive path or an HTTPS URL. The archive contains one complete theme
+package, optionally inside a single top-level directory. Cress rejects unsafe
+entries and validates the package and Cress compatibility before installing.
+It replaces the complete theme directory rather than merging files.
+Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
+content.
+
+When a local theme with the same name already exists, Cress requires an
+interactive confirmation before replacement. If it cannot prompt, it refuses
+to replace the theme. Installation does not change the selected theme. A
+local theme can override a built-in theme with the same name.
+
+Only the explicit install command may fetch a theme archive. Generation and
+preview use local inputs and remain offline. The collection owns its
+catalogue and releases; Cress does not query a remote catalogue or update
+themes automatically.
+
+The [user guide](../USER.md#choosing-a-theme) documents installation and
+reviewing a downloaded archive. Package validation does not make trusted
+theme templates safe.
 
 ### Consequences
 
-- Good, because Cress has no network code or index to maintain.
+- Good, because Cress has no remote catalogue or automatic update service.
 - Good, because the collection can release themes independently of Cress.
-- Good, because maintainers review and place theme files themselves, which
-  matches the trust model for templates.
-- Bad, because maintainers still copy folders by hand and can make mistakes
-  that Cress reports only at build time.
+- Good, because installation validates package compatibility before use.
+- Good, because replacement requires an explicit confirmation.
+- Bad, because an explicit install command adds a small network and archive
+  handling surface to Cress.
 - Bad, because the catalogue lives outside Cress, so maintainers must follow
   a link to find it.
 
-A local add command remains the next step if copying causes repeated
-problems. Downloading by name would need a new ADR that supersedes the
-download rule in ADR 0007.
-
 ## Confirmation
 
-Confirm that the user guide links to the collection and that each
-collection release includes a complete, extractable archive per theme that
-builds with a supported Cress release.
+Confirm that listing does not validate or download themes, installation
+rejects unsafe archives and incompatible packages, replacement requires
+confirmation, and builds and previews do not access the network.
 
 ## More information
 

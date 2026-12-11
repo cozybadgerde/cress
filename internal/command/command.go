@@ -21,13 +21,14 @@ import (
 
 const directoryArgsUsage = "[directory]"
 
-// Deps supplies version information and command output destinations.
+// Deps supplies version information, command I/O, and injectable transports.
 type Deps struct {
 	Version               string
 	Input                 io.Reader
 	Output                io.Writer
 	Errors                io.Writer
 	VersionCheckTransport http.RoundTripper
+	ThemeInstallTransport http.RoundTripper
 }
 
 // NewCommand creates the scope-first Cress CLI.
@@ -95,12 +96,25 @@ func NewCommand(deps Deps) *cli.Command {
 			},
 			{
 				Name:   "theme",
-				Usage:  "Theme development",
+				Usage:  "Manage and develop themes",
 				Action: showScopeHelp,
-				Commands: []*cli.Command{{
-					Name: "init", Usage: "Create a new local theme from the embedded skeleton",
-					ArgsUsage: "<name> [site-directory]", Action: initTheme,
-				}},
+				Commands: []*cli.Command{
+					{
+						Name: "init", Usage: "Create a new local theme from the embedded skeleton",
+						ArgsUsage: "<name> [site-directory]", Action: initTheme,
+					},
+					{
+						Name: "list", Usage: "List built-in and local themes",
+						ArgsUsage: "[site-directory]", Action: listThemes,
+					},
+					{
+						Name: "install", Usage: "Install a theme from a local ZIP or HTTPS URL",
+						ArgsUsage: "<HTTPS-URL-or-path> [site-directory]",
+						Action: func(ctx context.Context, command *cli.Command) error {
+							return installTheme(ctx, command, deps)
+						},
+					},
+				},
 			},
 		},
 	}

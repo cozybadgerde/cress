@@ -348,11 +348,30 @@ Switch themes any time by changing `[theme] name` in `cress.toml`. To compare
 them, create a separate test site for each. To build your own, see the
 [theme developer guide](THEMES.md).
 
+Run `cress theme list` to see built-in themes and local themes in the current
+site. The command marks the selected theme and any local theme that overrides
+a built-in name. It lists names only; it does not check whether a local
+theme can build.
+
+Install a ZIP archive from a local path or an HTTPS URL with
+`cress theme install <URL-or-path> [site-directory]`. The site directory
+defaults to the current directory. Cress validates the package and its Cress
+compatibility before installation. If a local theme with the same name
+already exists, Cress asks before replacing its entire directory. It refuses
+to replace a theme when it cannot prompt for confirmation. Installation does
+not select the theme; change `[theme] name` in `cress.toml` to use it.
+Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
+content.
+
 Cozy Badger maintains more themes in
 [cress-themes](https://github.com/cozybadgerde/cress-themes). Its
 [themes document](https://github.com/cozybadgerde/cress-themes/blob/trunk/docs/themes.md)
-shows each one, and its README explains how to install them. Themes are
-trusted code, so review any theme before you use it.
+shows the collection. Verify downloaded archives separately before
+installation. If the publisher provides a SHA-256 checksum, compare it with
+the archive using `shasum -a 256 theme.zip`. A matching checksum confirms the
+download matches that published digest; it does not make the theme safe.
+Themes are trusted code, so review any theme before you use it. Builds and
+previews do not download themes and remain offline.
 
 ## Organizing your pages
 

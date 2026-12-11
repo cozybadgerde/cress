@@ -151,7 +151,7 @@ func TestExactThemeLabelsAndAssetCollisions(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		_, err := generator.BuildVersion(context.Background(), site, "1.0.0")
+		_, err := generator.BuildVersion(context.Background(), site, "1.1.0")
 		if collision {
 			if err == nil || !strings.Contains(err.Error(), "collision") || !strings.Contains(err.Error(), "theme demo/public/site.css") {
 				t.Fatalf("collision=%v", err)
