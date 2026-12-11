@@ -631,3 +631,4 @@ Accepted ADRs record architectural decisions and their rationale.
 - [0023: External theme distribution](adr/0023-external-theme-distribution.md).
 - [0024: Interactive site initialization](adr/0024-interactive-site-initialization.md).
 - [0025: Explicit release check](adr/0025-explicit-release-check.md).
+- [0026: External build checks](adr/0026-external-build-checks.md).

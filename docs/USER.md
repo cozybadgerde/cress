@@ -252,6 +252,41 @@ Cress manages `public/` and the hidden `.cress/` folder for you. Don't edit
 or delete them by hand. Read [keeping your output safe](#keeping-your-output-safe)
 to learn why.
 
+### Run external checks
+
+You can use a script or task runner to check source content, build the site,
+check the generated output, and deploy only after the required steps succeed.
+For example, save this script as `check-build.sh` in your site folder:
+
+```sh
+#!/bin/sh
+set -eu
+
+# Add optional source checks here.
+cress site build
+
+# Add optional output checks here.
+test -s public/index.html
+
+# Add your deployment command here.
+printf '%s\n' 'Build checks passed.'
+```
+
+Run it from the site folder with `sh check-build.sh`. The example stops when
+the build or the output check fails. Add required checks and a deployment
+command as separate commands so a failure stops the script before deployment.
+The example checks only that the home page exists and is not empty.
+
+For source checks, [markdownlint](https://github.com/DavidAnson/markdownlint)
+can check Markdown and [cspell](https://cspell.org/) can check spelling.
+Follow each tool's instructions to install and configure it. Neither tool is
+a Cress dependency.
+
+Cress does not run site-configured build hooks. External tools run separately
+and may access the network or modify files. If a post-build check fails, the
+script stops before deployment, but Cress has already replaced local `public/`.
+The check does not restore the previous local output.
+
 ### Serve a build in a container
 
 The scaffold includes a `Dockerfile`, `nginx.conf`, and `.dockerignore` for
