@@ -19,6 +19,16 @@ var embedded embed.FS
 // DefaultName selects the freelancer theme when no name is configured.
 const DefaultName = "poppy"
 
+const (
+	themesDirectory = "themes"
+	manifestFile    = "theme.json"
+)
+
+// themePath joins elements below the site's themes directory.
+func themePath(elements ...string) string {
+	return path.Join(append([]string{themesDirectory}, elements...)...)
+}
+
 // BuiltinNames returns the embedded theme directory names in alphabetical order.
 func BuiltinNames() []string {
 	entries, err := embedded.ReadDir("builtin")
@@ -121,7 +131,7 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 	defer func() { loadErr = errors.Join(loadErr, root.Close()) }()
 	var source fs.FS
 	embeddedTheme := false
-	for _, name := range []string{"themes", path.Join("themes", request.Name)} {
+	for _, name := range []string{themesDirectory, themePath(request.Name)} {
 		info, err := root.Lstat(name)
 		if errors.Is(err, fs.ErrNotExist) {
 			if !IsBuiltin(request.Name) {
@@ -142,7 +152,7 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 		}
 	}
 	if source == nil {
-		source, err = fs.Sub(root.FS(), path.Join("themes", request.Name))
+		source, err = fs.Sub(root.FS(), themePath(request.Name))
 		if err != nil {
 			return pkg, nil, fmt.Errorf("open theme %s: %w", request.Name, err)
 		}

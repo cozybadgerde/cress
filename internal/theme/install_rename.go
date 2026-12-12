@@ -8,14 +8,14 @@ import (
 )
 
 func renameInstallDirectory(root *os.Root, oldName, newName string) (renameErr error) {
-	if path.Dir(oldName) != "themes" || path.Dir(newName) != "themes" {
+	if path.Dir(oldName) != themesDirectory || path.Dir(newName) != themesDirectory {
 		return fmt.Errorf("theme transaction paths must be in themes")
 	}
-	info, err := root.Lstat("themes")
+	info, err := root.Lstat(themesDirectory)
 	if err != nil || !info.IsDir() {
 		return fmt.Errorf("inspect theme directory for rename: %w", errors.Join(err, os.ErrInvalid))
 	}
-	directory, err := root.Open("themes")
+	directory, err := root.Open(themesDirectory)
 	if err != nil {
 		return fmt.Errorf("open theme directory for rename: %w", err)
 	}

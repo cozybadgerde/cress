@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	installRecordPath     = "themes/.cress-install-transaction.json"
-	nextInstallRecordPath = "themes/.cress-install-transaction.next"
+	installRecordPath     = themesDirectory + "/.cress-install-transaction.json"
+	nextInstallRecordPath = themesDirectory + "/.cress-install-transaction.next"
 	installPhaseCommitted = "committed"
 	installRecordVersion  = 1
 	// Older executables must refuse committed records instead of rolling them back.
@@ -53,7 +53,7 @@ func RecoverInstall(site output.LockedSite) (recoverErr error) {
 		return fmt.Errorf("open site for theme recovery: %w", err)
 	}
 	defer func() { recoverErr = errors.Join(recoverErr, root.Close()) }()
-	info, err := root.Lstat("themes")
+	info, err := root.Lstat(themesDirectory)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -128,7 +128,7 @@ func readRecoveryState(root *os.Root) (recoveryState, bool, error) {
 		name     string
 		identity *installIdentity
 	}{
-		{path.Join("themes", record.Name), &state.current},
+		{themePath(record.Name), &state.current},
 		{record.Stage, &state.stage},
 		{record.Backup, &state.backup},
 	} {
@@ -215,7 +215,7 @@ func applyRecovery(root *os.Root, record installRecord, plan recoveryPlan) error
 }
 
 func restoreRecoveredTheme(root *os.Root, record installRecord, restore recoveryRestore) error {
-	destination := path.Join("themes", record.Name)
+	destination := themePath(record.Name)
 	if restore == replaceWithBackupTheme {
 		if err := renameInstallDirectory(root, destination, record.Stage); err != nil {
 			return fmt.Errorf("move interrupted replacement aside: %w", err)
@@ -291,7 +291,7 @@ func (record installRecord) valid() bool {
 }
 
 func validInstallPath(name, prefix string) bool {
-	if path.Dir(name) != "themes" || !strings.HasPrefix(path.Base(name), prefix) {
+	if path.Dir(name) != themesDirectory || !strings.HasPrefix(path.Base(name), prefix) {
 		return false
 	}
 	token := strings.TrimPrefix(path.Base(name), prefix)

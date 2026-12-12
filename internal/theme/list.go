@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"slices"
 	"strings"
 )
@@ -41,7 +40,7 @@ func List(ctx context.Context, site string) (themes []Available, listErr error) 
 	}
 	defer func() { listErr = errors.Join(listErr, root.Close()) }()
 
-	info, err := root.Lstat("themes")
+	info, err := root.Lstat(themesDirectory)
 	if errors.Is(err, fs.ErrNotExist) {
 		return sortedAvailable(names), nil
 	}
@@ -51,7 +50,7 @@ func List(ctx context.Context, site string) (themes []Available, listErr error) 
 	if !info.IsDir() {
 		return nil, fmt.Errorf("themes must be a real directory, not a symlink or file")
 	}
-	entries, err := fs.ReadDir(root.FS(), "themes")
+	entries, err := fs.ReadDir(root.FS(), themesDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("read themes directory: %w", err)
 	}
@@ -89,9 +88,9 @@ func isInstallDirectory(name string) bool {
 }
 
 func installStagePath(token string) string {
-	return path.Join("themes", installStagePrefix+token)
+	return themePath(installStagePrefix + token)
 }
 
 func installBackupPath(token string) string {
-	return path.Join("themes", installBackupPrefix+token)
+	return themePath(installBackupPrefix + token)
 }

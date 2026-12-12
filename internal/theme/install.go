@@ -7,26 +7,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/cozybadgerde/cress/internal/output"
 	"github.com/cozybadgerde/cress/internal/render/templatecheck"
 )
 
 const (
-	maxThemeArchiveSize  = 64 << 20
 	maxThemePackageSize  = 64 << 20
 	maxThemeArchiveFiles = 4096
-	themeDownloadTimeout = 2 * time.Minute
 	themeDirectoryMode   = 0o755
 	themePackageFileMode = 0o644
 )
@@ -177,7 +172,7 @@ func (installation *themeInstallation) cleanupStage() error {
 }
 
 func (installation *themeInstallation) confirm(site string, confirm func(string, bool) (bool, error)) (installIdentity, error) {
-	destination := path.Join("themes", installation.name)
+	destination := themePath(installation.name)
 	existing, err := inspectInstallIdentity(installation.root, destination)
 	if err != nil {
 		return installIdentity{}, err
@@ -204,7 +199,7 @@ func (installation *themeInstallation) confirm(site string, confirm func(string,
 }
 
 func (installation *themeInstallation) publishNew() error {
-	destination := path.Join("themes", installation.name)
+	destination := themePath(installation.name)
 	if _, err := installation.root.Lstat(destination); err == nil {
 		return fmt.Errorf("theme %s appeared during installation; refusing to overwrite it", installation.name)
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -257,7 +252,7 @@ func (installation *themeInstallation) beginReplacement(previous installIdentity
 }
 
 func (installation *themeInstallation) publishReplacement(record installRecord, data []byte) error {
-	destination := path.Join("themes", record.Name)
+	destination := themePath(record.Name)
 	current, err := inspectInstallIdentity(installation.root, destination)
 	if err != nil || current != record.Previous {
 		return installGuidance(errors.Join(fmt.Errorf("theme destination changed before replacement"), err))
@@ -285,7 +280,7 @@ func (installation *themeInstallation) verifyReplacement(record installRecord) e
 	if err != nil || verifiedBackup != record.Previous {
 		return installGuidance(errors.Join(fmt.Errorf("previous theme backup changed"), err))
 	}
-	current, err := inspectInstallIdentity(installation.root, path.Join("themes", record.Name))
+	current, err := inspectInstallIdentity(installation.root, themePath(record.Name))
 	if err != nil || current != record.Replacement {
 		return installGuidance(errors.Join(fmt.Errorf("replacement theme changed before commit"), err))
 	}
@@ -297,9 +292,9 @@ func (installation *themeInstallation) verifyReplacement(record installRecord) e
 }
 
 func ensureThemeDirectory(root *os.Root, inspectName string) error {
-	info, err := root.Lstat("themes")
+	info, err := root.Lstat(themesDirectory)
 	if errors.Is(err, fs.ErrNotExist) {
-		if err := root.Mkdir("themes", themeDirectoryMode); err != nil {
+		if err := root.Mkdir(themesDirectory, themeDirectoryMode); err != nil {
 			return fmt.Errorf("create themes directory: %w", err)
 		}
 		return nil
@@ -388,102 +383,4 @@ func mapsKeys(files map[string][]byte) []string {
 		keys = append(keys, name)
 	}
 	return keys
-}
-
-func readThemeArchive(ctx context.Context, source string, transport http.RoundTripper) ([]byte, error) {
-	parsed, isURL, err := parseThemeURL(source)
-	if err != nil {
-		return nil, err
-	}
-	if !isURL {
-		return readLocalThemeArchive(source)
-	}
-	return downloadThemeArchive(ctx, parsed, transport)
-}
-
-func readLocalThemeArchive(source string) (archive []byte, readErr error) {
-	root, err := os.OpenRoot(filepath.Dir(source))
-	if err != nil {
-		return nil, fmt.Errorf("open theme archive directory: %w", err)
-	}
-	defer func() { readErr = errors.Join(readErr, root.Close()) }()
-	name := filepath.Base(source)
-	info, err := root.Lstat(name)
-	if err != nil {
-		return nil, fmt.Errorf("inspect theme archive %q: %w", source, err)
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("theme archive %q must be a regular file", source)
-	}
-	if info.Size() > maxThemeArchiveSize {
-		return nil, fmt.Errorf("theme archive exceeds the %d MiB size limit", maxThemeArchiveSize>>20)
-	}
-	file, err := root.Open(name)
-	if err != nil {
-		return nil, fmt.Errorf("open theme archive %q: %w", source, err)
-	}
-	data, readErr := io.ReadAll(io.LimitReader(file, maxThemeArchiveSize+1))
-	closeErr := file.Close()
-	if err := errors.Join(readErr, closeErr); err != nil {
-		return nil, fmt.Errorf("read theme archive %q: %w", source, err)
-	}
-	if len(data) > maxThemeArchiveSize {
-		return nil, fmt.Errorf("theme archive exceeds the %d MiB size limit", maxThemeArchiveSize>>20)
-	}
-	return data, nil
-}
-
-func parseThemeURL(source string) (*url.URL, bool, error) {
-	parsed, err := url.Parse(source)
-	if err != nil {
-		return nil, false, fmt.Errorf("invalid theme archive source: %w", err)
-	}
-	if parsed.Scheme == "" || filepath.VolumeName(source) != "" {
-		return nil, false, nil
-	}
-	if !strings.EqualFold(parsed.Scheme, "https") {
-		return nil, false, fmt.Errorf("theme archive URL must use HTTPS")
-	}
-	if parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
-		return nil, false, fmt.Errorf("theme archive URL must have a host and must not contain credentials or a fragment")
-	}
-	return parsed, true, nil
-}
-
-func downloadThemeArchive(ctx context.Context, archiveURL *url.URL, transport http.RoundTripper) ([]byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, archiveURL.String(), nil)
-	if err != nil {
-		return nil, fmt.Errorf("create theme archive request: %w", err)
-	}
-	client := &http.Client{Transport: transport, Timeout: themeDownloadTimeout}
-	client.CheckRedirect = func(request *http.Request, previous []*http.Request) error {
-		if len(previous) >= 10 {
-			return fmt.Errorf("too many redirects")
-		}
-		if !strings.EqualFold(request.URL.Scheme, "https") || request.URL.User != nil {
-			return fmt.Errorf("theme archive redirects must remain on HTTPS without credentials")
-		}
-		return nil
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("download theme archive: %w", err)
-	}
-	if response.StatusCode != http.StatusOK {
-		closeErr := response.Body.Close()
-		return nil, errors.Join(fmt.Errorf("download theme archive: unexpected HTTP status %s", response.Status), closeErr)
-	}
-	if response.ContentLength > maxThemeArchiveSize {
-		closeErr := response.Body.Close()
-		return nil, errors.Join(fmt.Errorf("theme archive exceeds the %d MiB size limit", maxThemeArchiveSize>>20), closeErr)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxThemeArchiveSize+1))
-	closeErr := response.Body.Close()
-	if err := errors.Join(err, closeErr); err != nil {
-		return nil, fmt.Errorf("read downloaded theme archive: %w", err)
-	}
-	if len(data) > maxThemeArchiveSize {
-		return nil, fmt.Errorf("theme archive exceeds the %d MiB size limit", maxThemeArchiveSize>>20)
-	}
-	return data, nil
 }

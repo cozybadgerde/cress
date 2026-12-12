@@ -24,7 +24,7 @@ func discoverThemeFiles(ctx context.Context, source fs.FS, language string) (the
 		if entry.IsDir() {
 			return nil
 		}
-		if name != "theme.json" &&
+		if name != manifestFile &&
 			(!strings.HasPrefix(name, "templates/") || !strings.HasSuffix(name, ".gohtml")) &&
 			!strings.HasPrefix(name, "public/") && name != "locales/"+language+".toml" &&
 			name != "locales/en.toml" {

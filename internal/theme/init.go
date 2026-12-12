@@ -53,7 +53,7 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 	if err := recoverInstall(root); err != nil {
 		return err
 	}
-	destination := path.Join("themes", name)
+	destination := themePath(name)
 	if err := root.Mkdir(destination, directoryMode); err != nil {
 		return fmt.Errorf("create new theme %s (existing targets are never overwritten): %w", name, err)
 	}
@@ -79,7 +79,7 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 		if err != nil {
 			return err
 		}
-		if relative == "theme.json" {
+		if relative == manifestFile {
 			data, err = prepareScaffoldManifest(data, name)
 			if err != nil {
 				return err

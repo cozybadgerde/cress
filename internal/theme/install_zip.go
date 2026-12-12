@@ -116,7 +116,7 @@ func readThemeZipEntry(file *zip.File, name string) ([]byte, error) {
 }
 
 func validateThemeZipPaths(files map[string][]byte, directories map[string]bool) error {
-	if _, exists := files["theme.json"]; !exists {
+	if _, exists := files[manifestFile]; !exists {
 		return fmt.Errorf("theme archive must contain theme.json at its package root")
 	}
 	for name := range files {
@@ -149,7 +149,7 @@ func safeZipName(file *zip.File) (string, bool, error) {
 func themeArchivePrefix(entries []zipEntry) (string, error) {
 	rootPackage := false
 	for _, entry := range entries {
-		if entry.name == "theme.json" && !entry.directory {
+		if entry.name == manifestFile && !entry.directory {
 			rootPackage = true
 			break
 		}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
-	"path"
 	"strings"
 	"unicode/utf8"
 
@@ -30,7 +29,7 @@ func newPackage(request Request) Package {
 
 func preparePackage(files themeFiles, request Request) (Package, []string, error) {
 	pkg := newPackage(request)
-	manifest, warnings, err := ParseManifest(files["theme.json"])
+	manifest, warnings, err := ParseManifest(files[manifestFile])
 	if err != nil {
 		return pkg, warnings, err
 	}
@@ -48,7 +47,7 @@ func preparePackage(files themeFiles, request Request) (Package, []string, error
 		}
 		if strings.HasPrefix(name, "public/") {
 			relative := strings.TrimPrefix(name, "public/")
-			destination := path.Join("themes", manifest.Name, relative)
+			destination := themePath(manifest.Name, relative)
 			pkg.assetURLs[relative] = strings.TrimSuffix(request.Prefix, "/") + (&url.URL{Path: "/" + destination}).EscapedPath()
 			pkg.Assets = append(pkg.Assets, Asset{
 				Source: "theme " + manifest.Name + "/" + name, Path: destination, Data: data,
