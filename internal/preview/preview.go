@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/cozybadgerde/cress/internal/console"
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/output"
 )
@@ -67,6 +68,8 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 
 type previewRuntime struct {
 	options     Options
+	out         *console.Printer
+	errs        *console.Printer
 	session     *output.Session
 	watcher     *sourceWatcher
 	cancelWatch context.CancelFunc
@@ -80,7 +83,7 @@ type previewRuntime struct {
 }
 
 func startRuntime(ctx context.Context, options Options, build buildFunc, site string) (_ *previewRuntime, startErr error) {
-	runtime := &previewRuntime{options: options}
+	runtime := &previewRuntime{options: options, out: console.New(options.Output), errs: console.New(options.Errors)}
 	defer func() {
 		if startErr != nil {
 			startErr = errors.Join(startErr, runtime.close())
@@ -112,7 +115,7 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 		IncludeSnippets: options.IncludeSnippets, Session: session,
 	}
 	result, err := build(ctx, request)
-	if reportErr := reportWarnings(options.Errors, result.Warnings); reportErr != nil || err != nil {
+	if reportErr := runtime.errs.Warnings(result.Warnings); reportErr != nil || err != nil {
 		return nil, errors.Join(err, reportErr)
 	}
 	runtime.pages.root, err = os.OpenRoot(filepath.Join(session.Directory(), "public"))
@@ -133,9 +136,12 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 	} else {
 		runtime.mode += ", snippets excluded"
 	}
-	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n"+
-		"Temporary output: %s (removed on stop)\n",
-		runtime.address, runtime.pages.prefix, runtime.mode, session.Directory()); err != nil {
+	out := runtime.out
+	if err := errors.Join(
+		out.Success("Preview %s (%s).", out.Bold(runtime.address+runtime.pages.prefix), runtime.mode),
+		out.Line("%s", out.Dim("Refresh manually; Ctrl-C to stop.")),
+		out.Line("%s", out.Dim("Temporary output: "+session.Directory()+" (removed on stop)")),
+	); err != nil {
 		return nil, err
 	}
 	runtime.rebuilder = &rebuilder{
@@ -207,24 +213,27 @@ func (runtime *previewRuntime) serve(ctx context.Context) error {
 			}
 			next, buildErr := outcome.result, outcome.err
 			if outcome.prefixChanged {
-				if _, err := fmt.Fprintf(runtime.options.Output, "Preview URL changed: %s%s (%s).\n", runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
+				out := runtime.out
+				if err := out.Line("Preview URL changed: %s (%s).", out.Bold(runtime.address+runtime.pages.prefix), runtime.mode); err != nil {
 					return errors.Join(buildErr, err)
 				}
 			}
-			if err := reportWarnings(runtime.options.Errors, next.Warnings); err != nil {
+			if err := runtime.errs.Warnings(next.Warnings); err != nil {
 				return errors.Join(buildErr, err)
 			}
 			if buildErr != nil {
-				message := "rebuild failed; serving verified output: "
+				var report error
 				if errors.Is(buildErr, output.ErrBusy) {
-					message = "rebuild blocked; retry pending: "
+					report = runtime.errs.Warnings([]string{"rebuild blocked; retry pending: " + buildErr.Error()})
 					timer.Reset(retryDelay)
 					due = timer.C
+				} else {
+					report = runtime.errs.Error(fmt.Errorf("rebuild failed; serving verified output: %w", buildErr))
 				}
-				if _, err := fmt.Fprintln(runtime.options.Errors, message+buildErr.Error()); err != nil {
-					return err
+				if report != nil {
+					return report
 				}
-			} else if _, err := fmt.Fprintf(runtime.options.Output, "Rebuilt %d page(s): %s%s (%s).\n", next.Pages, runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
+			} else if err := runtime.out.Success("Rebuilt %s: %s (%s).", console.Count(next.Pages, "page", "pages"), runtime.address+runtime.pages.prefix, runtime.mode); err != nil {
 				return err
 			}
 		}
@@ -270,13 +279,4 @@ func (r *rebuilder) rebuild(ctx context.Context) rebuildOutcome {
 		r.pages.prefix, r.token = next.Prefix, next.Token
 	}
 	return rebuildOutcome{result: next, err: buildErr, prefixChanged: r.pages.prefix != previousPrefix}
-}
-
-func reportWarnings(writer io.Writer, warnings []string) error {
-	for _, warning := range warnings {
-		if _, err := fmt.Fprintln(writer, "warning: "+warning); err != nil {
-			return err
-		}
-	}
-	return nil
 }

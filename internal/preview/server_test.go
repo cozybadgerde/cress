@@ -1,7 +1,6 @@
 package preview
 
 import (
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -44,16 +43,3 @@ func TestUnavailableServer(t *testing.T) {
 		t.Fatal(response.Code)
 	}
 }
-
-func TestWarningReportingFailsExplicitly(t *testing.T) {
-	if err := reportWarnings(io.Discard, []string{"warning"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := reportWarnings(failedWriter{}, []string{"warning"}); err == nil {
-		t.Fatal("reporting error hidden")
-	}
-}
-
-type failedWriter struct{}
-
-func (failedWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }

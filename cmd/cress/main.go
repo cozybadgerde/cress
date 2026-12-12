@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"log"
 	"os"
 
 	"github.com/cozybadgerde/cress/internal/command"
+	"github.com/cozybadgerde/cress/internal/console"
 )
 
 var version = "dev"
@@ -17,7 +17,7 @@ func main() {
 		Errors:  os.Stderr,
 	})
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
-		log.New(os.Stderr, "cress: ", 0).Print(err)
+		_ = console.New(os.Stderr).Error(err)
 		os.Exit(1)
 	}
 }

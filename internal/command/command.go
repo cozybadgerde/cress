@@ -13,6 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 
+	"github.com/cozybadgerde/cress/internal/console"
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/preview"
 	"github.com/cozybadgerde/cress/internal/scaffold"
@@ -142,10 +143,14 @@ func initSite(ctx context.Context, command *cli.Command, input io.Reader) error 
 		}
 	}
 	warnings, initErr := scaffold.Init(ctx, directory, options)
-	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil || initErr != nil {
+	if err := console.New(command.Root().ErrWriter).Warnings(warnings); err != nil || initErr != nil {
 		return errors.Join(initErr, err)
 	}
-	if _, err := fmt.Fprintf(command.Root().Writer, "Created site in %s.\nEdit its cress.toml and content/, then run: cress site build %q\n", directory, directory); err != nil {
+	out := console.New(command.Root().Writer)
+	if err := errors.Join(
+		out.Success("Created site in %s.", out.Bold(directory)),
+		out.Line("Edit its cress.toml and content/, then run: %s", out.Bold(fmt.Sprintf("cress site build %q", directory))),
+	); err != nil {
 		return fmt.Errorf("report site initialization: %w", err)
 	}
 	return nil
@@ -180,8 +185,9 @@ func initTheme(ctx context.Context, command *cli.Command) error {
 	if err := theme.Init(ctx, directory, name); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(command.Root().Writer, "Created themes/%s/. Set [theme] name = %q in cress.toml to select it.\n", name, name)
-	if err != nil {
+	out := console.New(command.Root().Writer)
+	selection := out.Bold(fmt.Sprintf("[theme] name = %q", name))
+	if err := out.Success("Created themes/%s/. Set %s in cress.toml to select it.", name, selection); err != nil {
 		return fmt.Errorf("report theme initialization: %w", err)
 	}
 	return nil
@@ -196,15 +202,13 @@ func buildSite(ctx context.Context, command *cli.Command) error {
 		directory = command.Args().First()
 	}
 	result, buildErr := generator.BuildVersion(ctx, directory, command.Root().Version)
-	for _, warning := range result.Warnings {
-		if _, err := fmt.Fprintf(command.Root().ErrWriter, "warning: %s\n", warning); err != nil {
-			return errors.Join(buildErr, fmt.Errorf("report build warning: %w", err))
-		}
+	if err := console.New(command.Root().ErrWriter).Warnings(result.Warnings); err != nil {
+		return errors.Join(buildErr, fmt.Errorf("report build warning: %w", err))
 	}
 	if buildErr != nil {
 		return buildErr
 	}
-	if _, err := fmt.Fprintf(command.Root().Writer, "Built %d page(s) into public/.\n", result.Pages); err != nil {
+	if err := console.New(command.Root().Writer).Success("Built %s into public/.", console.Count(result.Pages, "page", "pages")); err != nil {
 		return fmt.Errorf("report build result: %w", err)
 	}
 	return nil

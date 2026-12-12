@@ -2,11 +2,12 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/cozybadgerde/cress/internal/console"
 	"github.com/cozybadgerde/cress/internal/content"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
@@ -23,7 +24,7 @@ func listThemes(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil {
+	if err := console.New(command.Root().ErrWriter).Warnings(warnings); err != nil {
 		return err
 	}
 	themes, err := theme.List(ctx, directory)
@@ -34,13 +35,14 @@ func listThemes(ctx context.Context, command *cli.Command) error {
 	if selected == "" {
 		selected = theme.DefaultName
 	}
-	if _, err := fmt.Fprintf(command.Root().Writer, "Selected theme: %s\nAvailable themes:\n", selected); err != nil {
+	out := console.New(command.Root().Writer)
+	if err := errors.Join(out.Line("Selected theme: %s", out.Bold(selected)), out.Line("Available themes:")); err != nil {
 		return fmt.Errorf("report selected theme: %w", err)
 	}
 	for _, available := range themes {
-		marker := " "
-		if available.Name == selected {
-			marker = "*"
+		marker, name := " ", available.Name
+		if name == selected {
+			marker, name = "*", out.Bold(name)
 		}
 		source := "local"
 		if available.Builtin && available.Local {
@@ -48,17 +50,8 @@ func listThemes(ctx context.Context, command *cli.Command) error {
 		} else if available.Builtin {
 			source = "built-in"
 		}
-		if _, err := fmt.Fprintf(command.Root().Writer, "%s %s (%s)\n", marker, available.Name, source); err != nil {
+		if err := out.Line("%s %s %s", marker, name, out.Dim("("+source+")")); err != nil {
 			return fmt.Errorf("report available themes: %w", err)
-		}
-	}
-	return nil
-}
-
-func reportThemeWarnings(output io.Writer, warnings []string) error {
-	for _, warning := range warnings {
-		if _, err := fmt.Fprintf(output, "warning: %s\n", warning); err != nil {
-			return fmt.Errorf("report theme warning: %w", err)
 		}
 	}
 	return nil

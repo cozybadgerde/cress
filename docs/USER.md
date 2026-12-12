@@ -63,6 +63,16 @@ cress completion fish > ~/.config/fish/completions/cress.fish
 Fish loads that file when needed. Cress does not edit shell configuration.
 Regenerate a saved script when you update Cress.
 
+## Read terminal output
+
+Cress writes results to standard output, and warnings and errors to standard
+error. Errors start with `error:` and make the command exit with status 1.
+Warnings start with `warning:` and don't stop the command.
+
+In a terminal, Cress uses color and marks results with `✓`. When output goes
+to a file or another program, it stays plain text. Set `NO_COLOR=1` to get
+plain text in the terminal too.
+
 ## Create your site
 
 From the folder where you keep projects:

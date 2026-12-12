@@ -228,6 +228,7 @@ follow the responsibilities above:
 | Package | Responsibility |
 |---------|----------------|
 | `internal/command` | urfave/cli command definitions and terminal reporting. |
+| `internal/console` | Labeled terminal messages, with styling only for terminals. |
 | `internal/generator` | Build coordination. |
 | `internal/content` | Site/frontmatter validation, metadata, navigation, source and asset discovery, routes, draft exclusion, URL resolution, captions, and Markdown highlighting. |
 | `internal/page` | Prepared page data shared by content preparation and rendering. |
