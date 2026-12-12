@@ -124,7 +124,11 @@ cress site init \
 
 With `--interactive`, Cress prompts for title, theme, language, public host,
 and deployment path in that order. It prompts only for options not supplied
-as flags. Enter accepts the default. Skipping the host leaves it unset.
+as flags. Enter accepts the default. Skipping the host leaves it unset. Choose
+a theme by its number or name. Cress checks each answer right away and asks
+again if it's invalid. Before creating files, it shows a summary and asks
+for confirmation. Answer `n` or press Ctrl-D to cancel without creating
+files.
 
 Interactive setup requires terminal input and output. It fails instead of
 guessing when either is redirected or unavailable. Built-in themes support

@@ -73,6 +73,18 @@ func (printer *Printer) Success(format string, args ...any) error {
 	return err
 }
 
+// Hint writes an indented note, such as why an answer was not accepted.
+func (printer *Printer) Hint(message string) error {
+	_, err := fmt.Fprintln(printer.writer, indent+printer.style(message, ansiYellow))
+	return err
+}
+
+// Prompt asks a question on the current line, showing the current answer.
+func (printer *Printer) Prompt(question, current string) error {
+	_, err := fmt.Fprintf(printer.writer, "%s [%s]: ", question, current)
+	return err
+}
+
 // Line writes an unlabeled message.
 func (printer *Printer) Line(format string, args ...any) error {
 	_, err := fmt.Fprintf(printer.writer, format+"\n", args...)

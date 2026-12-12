@@ -33,11 +33,14 @@ func DefaultOptions() Options {
 	return Options{Title: "Your name", Theme: theme.DefaultName, Language: "en", Path: "/"}
 }
 
+// Validate reports the first invalid option, using the cress.toml rules.
+func Validate(options Options) error {
+	_, err := siteConfig(options)
+	return err
+}
+
 // Init creates a ready-to-build site without adopting or overwriting files.
 func Init(ctx context.Context, directory string, options Options) (warnings []string, initErr error) {
-	if !theme.IsBuiltin(options.Theme) {
-		return nil, fmt.Errorf("site init theme must be one of %s, got %q", strings.Join(theme.BuiltinNames(), ", "), options.Theme)
-	}
 	config, err := siteConfig(options)
 	if err != nil {
 		return nil, err
@@ -120,6 +123,9 @@ func Init(ctx context.Context, directory string, options Options) (warnings []st
 }
 
 func siteConfig(options Options) ([]byte, error) {
+	if !theme.IsBuiltin(options.Theme) {
+		return nil, fmt.Errorf("site init theme must be one of %s, got %q", strings.Join(theme.BuiltinNames(), ", "), options.Theme)
+	}
 	source, err := sources.ReadFile("site/cress.toml")
 	if err != nil {
 		return nil, err
@@ -150,7 +156,7 @@ func siteConfig(options Options) ([]byte, error) {
 		result = strings.Replace(result, value.anchor, value.key+" = "+string(encoded), 1)
 	}
 	if _, _, err := content.ParseConfig([]byte(result)); err != nil {
-		return nil, fmt.Errorf("validate site options: %w", err)
+		return nil, err
 	}
 	return []byte(result), nil
 }

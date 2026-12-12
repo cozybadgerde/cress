@@ -144,7 +144,7 @@ func initSite(ctx context.Context, command *cli.Command, input io.Reader) error 
 		if !inOK || !outOK || !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
 			return fmt.Errorf("interactive site initialization requires terminal input and output")
 		}
-		if err := promptSiteOptions(input, command.Root().Writer, command, &options); err != nil {
+		if err := promptSiteOptions(command, input, directory, &options); err != nil {
 			return err
 		}
 	}
