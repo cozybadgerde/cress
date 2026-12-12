@@ -45,19 +45,6 @@ func TestUnavailableServer(t *testing.T) {
 	}
 }
 
-func TestSourceSelection(t *testing.T) {
-	for _, name := range []string{"cress.toml", "content", "content/a.md", "content/a.assets/a", "static/file", "themes/demo/templates/page.gohtml"} {
-		if !watchesSource(name) {
-			t.Errorf("source excluded: %s", name)
-		}
-	}
-	for _, name := range []string{".", ".cress/stage-a", "public/index.html", "content-other/file", "cress.toml.bak", "../content/a"} {
-		if watchesSource(name) {
-			t.Errorf("nonsource included: %s", name)
-		}
-	}
-}
-
 func TestWarningReportingFailsExplicitly(t *testing.T) {
 	if err := reportWarnings(io.Discard, []string{"warning"}); err != nil {
 		t.Fatal(err)

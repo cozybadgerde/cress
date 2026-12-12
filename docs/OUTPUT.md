@@ -39,8 +39,9 @@ settings. Normal builds never include drafts.
 
 Preview watches `cress.toml`, `content/`, `static/`, and `themes/`, including
 new folders and editors that save by replacing files. Changes to `public/`
-and `.cress/` are ignored. Quick successive edits are combined, and edits
-during a build trigger another build.
+and `.cress/` are ignored, and so are permission or metadata changes alone.
+Quick successive edits are combined, and edits during a build trigger another
+build.
 
 Watching relies on native file events, which network and virtual drives may
 not provide. If watching fails, preview stops with an error rather than

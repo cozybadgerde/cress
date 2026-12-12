@@ -22,18 +22,7 @@ func TestWatchingIgnoresOutputAndKeepsSourceEvents(t *testing.T) {
 
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	go watcher.run(ctx)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, nil, nil)
 	writeSource(t, site, "public/index.html", "generated")
 	writeSource(t, site, ".cress/output.json", "state")
 	select {
@@ -60,18 +49,7 @@ func TestWatchingConfiguredSnippetDirectories_integration(t *testing.T) {
 	site := t.TempDir()
 	writeSource(t, site, "cress.toml", "[snippets]\nhead = ['outside/nested/head.html']")
 	writeSource(t, site, "outside/nested/head.html", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	go watcher.run(ctx)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, nil, nil)
 	writeSource(t, site, "outside/nested/head.html", "updated")
 	waitForChange(t, watcher)
 	waitForQuiet(t, watcher)
@@ -114,18 +92,7 @@ func TestWatchingBurstDiscoversNestedDirectories_integration(t *testing.T) {
 	}
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	go watcher.run(ctx)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, nil, nil)
 
 	for index := range 20 {
 		writeSource(t, site, fmt.Sprintf("content/section-%d/nested/page.md", index), "initial")
@@ -146,19 +113,8 @@ func TestWatchingNotifiesAfterDirectoryRefresh_integration(t *testing.T) {
 	}
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
 	events := make(chan fsnotify.Event)
-	go watcher.runEvents(ctx, events, nil)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, events, nil)
 
 	event := fsnotify.Event{Name: filepath.Join(site, "content", "new"), Op: fsnotify.Create}
 	select {
@@ -176,19 +132,8 @@ func TestWatchingRefreshesDuringContinuousEvents_integration(t *testing.T) {
 	}
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
 	events := make(chan fsnotify.Event)
-	go watcher.runEvents(ctx, events, nil)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, events, nil)
 
 	writeSource(t, site, "content/new/nested/page.md", "initial")
 	stop, done := make(chan struct{}), make(chan struct{})
@@ -233,20 +178,9 @@ func TestWatchingReportsErrorsWithRefreshPending_integration(t *testing.T) {
 	}
 	site := t.TempDir()
 	writeSource(t, site, "content/index.md", "initial")
-	watcher, err := newSourceWatcher(site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
 	events := make(chan fsnotify.Event)
 	watchErrors := make(chan error)
-	go watcher.runEvents(ctx, events, watchErrors)
-	defer func() {
-		cancel()
-		if err := watcher.close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	watcher := startTestWatcher(t, site, events, watchErrors)
 
 	event := fsnotify.Event{Name: filepath.Join(site, "content", "new"), Op: fsnotify.Create}
 	select {
@@ -268,6 +202,32 @@ func TestWatchingReportsErrorsWithRefreshPending_integration(t *testing.T) {
 	case <-time.After(testTimeout):
 		t.Fatal("watcher did not report error")
 	}
+}
+
+// startTestWatcher runs a watcher until the test ends; nil channels use native ones.
+func startTestWatcher(t *testing.T, site string, events chan fsnotify.Event, watchErrors chan error) *sourceWatcher {
+	t.Helper()
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var eventSource <-chan fsnotify.Event = watcher.watcher.Events
+	var errorSource <-chan error = watcher.watcher.Errors
+	if events != nil {
+		eventSource = events
+	}
+	if watchErrors != nil {
+		errorSource = watchErrors
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go watcher.runEvents(ctx, eventSource, errorSource)
+	t.Cleanup(func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return watcher
 }
 
 func replaceSource(t *testing.T, site, name, data string) {
