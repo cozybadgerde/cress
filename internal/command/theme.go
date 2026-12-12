@@ -134,7 +134,7 @@ func recoverThemeInstallation(ctx context.Context, site string) (recoverErr erro
 		return err
 	}
 	defer func() { recoverErr = errors.Join(recoverErr, lock.Close()) }()
-	return theme.RecoverInstall(site)
+	return theme.RecoverInstall(lock.Site())
 }
 
 func promptThemeInstall(input io.Reader, output io.Writer, destination string, existing bool) (bool, error) {

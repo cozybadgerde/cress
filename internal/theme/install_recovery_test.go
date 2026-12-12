@@ -1,6 +1,17 @@
 package theme
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/cozybadgerde/cress/internal/output"
+)
+
+func TestRecoverInstallRequiresLockedSite(t *testing.T) {
+	err := RecoverInstall(output.LockedSite{})
+	if err == nil || err.Error() != "theme recovery requires the site writer lock" {
+		t.Fatalf("RecoverInstall() error = %v", err)
+	}
+}
 
 func TestClassifyRecovery(t *testing.T) {
 	previous := installIdentity{Device: "1", Inode: 1, Digest: "previous"}

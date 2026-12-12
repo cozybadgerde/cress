@@ -13,6 +13,8 @@ import (
 	"path"
 	"strings"
 	"syscall"
+
+	"github.com/cozybadgerde/cress/internal/output"
 )
 
 const (
@@ -40,10 +42,13 @@ type installRecord struct {
 	Replacement installIdentity `json:"replacement"`
 }
 
-// RecoverInstall recovers a verified replacement while the caller holds the
-// site's writer lock.
-func RecoverInstall(site string) (recoverErr error) {
-	root, err := os.OpenRoot(site)
+// RecoverInstall recovers a verified replacement under the caller's site
+// writer lock.
+func RecoverInstall(site output.LockedSite) (recoverErr error) {
+	if site.Path() == "" {
+		return errors.New("theme recovery requires the site writer lock")
+	}
+	root, err := os.OpenRoot(site.Path())
 	if err != nil {
 		return fmt.Errorf("open site for theme recovery: %w", err)
 	}

@@ -33,6 +33,7 @@ func (session *Session) Attempt(ctx context.Context, generate func(*Writer) erro
 		return "", err
 	}
 	writer := newWriter(root)
+	writer.site = LockedSite{path: lock.site}
 	defer func() { attemptErr = errors.Join(attemptErr, writer.Close()) }()
 	if err := ensurePrivate(root, stateDirectory); err != nil {
 		return "", err

@@ -581,7 +581,7 @@ func TestRecoverInstallRestoresInterruptedReplacement_integration(t *testing.T) 
 	for _, phase := range []string{"before-rename", "backup", "published", "restore-started", "restored"} {
 		t.Run(phase, func(t *testing.T) {
 			site, record := interruptedThemeInstall(t, phase)
-			if err := RecoverInstall(site); err != nil {
+			if err := recoverLockedInstall(t, site); err != nil {
 				t.Fatal(err)
 			}
 			data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "user.txt"))
@@ -606,7 +606,7 @@ func TestRecoverInstallPreservesChangedBackup_integration(t *testing.T) {
 	if err := os.WriteFile(backupFile, []byte("changed"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+	if err := recoverLockedInstall(t, site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
 		t.Fatalf("changed backup returned %v", err)
 	}
 	if data, err := os.ReadFile(backupFile); err != nil || string(data) != "changed" {
@@ -631,7 +631,7 @@ func TestRecoverCommittedInstall_integration(t *testing.T) {
 				}
 			}
 			for range 2 {
-				if err := RecoverInstall(site); err != nil {
+				if err := recoverLockedInstall(t, site); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -682,7 +682,7 @@ func TestRecoverCommittedInstallPreservesAmbiguousEvidence_integration(t *testin
 				}
 			}
 			for range 2 {
-				if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+				if err := recoverLockedInstall(t, site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
 					t.Fatalf("ambiguous committed recovery returned %v", err)
 				}
 			}
@@ -701,7 +701,7 @@ func TestRecoverPendingInstallCommit_integration(t *testing.T) {
 	}
 	site, record := interruptedThemeInstall(t, "published")
 	writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
-	if err := RecoverInstall(site); err != nil {
+	if err := recoverLockedInstall(t, site); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "user.txt")); err != nil || string(data) != "previous" {
@@ -768,7 +768,7 @@ func TestRecoverInstallPreservesUnverifiedNextRecord_integration(t *testing.T) {
 				}
 			}
 			for range 2 {
-				if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+				if err := recoverLockedInstall(t, site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
 					t.Fatalf("unverified next record recovery returned %v", err)
 				}
 			}
@@ -1017,7 +1017,7 @@ func TestInstallRetainsCommittedRecordWhenCleanupFails_integration(t *testing.T)
 	if _, err := os.Stat(filepath.Join(old, "theme.json")); err != nil {
 		t.Fatalf("committed replacement missing: %v", err)
 	}
-	if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+	if err := recoverLockedInstall(t, site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
 		t.Fatalf("retry of failed cleanup returned %v", err)
 	}
 }
@@ -1260,4 +1260,14 @@ func validThemeArchive() map[string]string {
 		"demo/locales/en.toml":          "not_found_title = 'Page not found'\nnot_found_message = 'Missing'\n",
 		"demo/public/site.css":          "body {}",
 	}
+}
+
+func recoverLockedInstall(t *testing.T, site string) (recoverErr error) {
+	t.Helper()
+	lock, err := output.AcquireSiteLock(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { recoverErr = errors.Join(recoverErr, lock.Close()) }()
+	return RecoverInstall(lock.Site())
 }

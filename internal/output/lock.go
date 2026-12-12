@@ -16,6 +16,7 @@ const lockPath = ".cress/writer.lock"
 var ErrBusy = errors.New("site writer is busy")
 
 type siteLock struct {
+	site string
 	root *os.Root
 	file *os.File
 }
@@ -34,6 +35,18 @@ func AcquireSiteLock(ctx context.Context, site string) (*SiteLock, error) {
 	return &SiteLock{lock: lock}, nil
 }
 
+// LockedSite identifies a site whose writer lock the caller holds. Only this
+// package creates nonzero values; they are valid until that lock is released.
+type LockedSite struct {
+	path string
+}
+
+// Path returns the canonical site path, or "" for the zero value.
+func (site LockedSite) Path() string { return site.path }
+
+// Site returns the site protected by this lock.
+func (lock *SiteLock) Site() LockedSite { return LockedSite{path: lock.lock.site} }
+
 // Close releases the site-wide advisory writer lock.
 func (lock *SiteLock) Close() error {
 	return lock.lock.Close()
@@ -51,7 +64,7 @@ func acquireSiteLock(ctx context.Context, site string) (_ *siteLock, acquireErr 
 	if err != nil {
 		return nil, fmt.Errorf("open writer site: %w", err)
 	}
-	lock := &siteLock{root: root}
+	lock := &siteLock{site: canonical, root: root}
 	defer func() {
 		if acquireErr != nil {
 			acquireErr = errors.Join(acquireErr, lock.Close())
