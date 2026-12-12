@@ -14,7 +14,6 @@ import (
 
 	"github.com/cozybadgerde/cress/internal/content"
 	"github.com/cozybadgerde/cress/internal/output"
-	"github.com/cozybadgerde/cress/internal/render"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
@@ -86,9 +85,6 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 	})
 	if err != nil {
 		return err
-	}
-	if _, err := render.NewPackageRenderer(prepared.Package()); err != nil {
-		return fmt.Errorf("validate theme %s templates and labels: %w", prepared.Name(), err)
 	}
 	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil {
 		return err

@@ -50,6 +50,86 @@ func TestPrepareAndInstallThemeArchive_integration(t *testing.T) {
 	}
 }
 
+func TestPrepareInstallRejectsInvalidPresentation_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, test := range []struct {
+		name   string
+		mutate func(map[string]string)
+		want   string
+	}{
+		{
+			name: "invalid template",
+			mutate: func(files map[string]string) {
+				files["demo/templates/page.gohtml"] = "{{"
+			},
+			want: "parse theme demo template page.gohtml",
+		},
+		{
+			name: "empty required template",
+			mutate: func(files map[string]string) {
+				files["demo/templates/404.gohtml"] = " \n"
+			},
+			want: "required template 404.gohtml",
+		},
+		{
+			name: "missing required template",
+			mutate: func(files map[string]string) {
+				delete(files, "demo/templates/list.gohtml")
+			},
+			want: "missing required templates/list.gohtml",
+		},
+		{
+			name: "missing required label",
+			mutate: func(files map[string]string) {
+				files["demo/locales/en.toml"] = "not_found_title = 'Page not found'\n"
+			},
+			want: "not_found_message",
+		},
+		{
+			name: "empty required label",
+			mutate: func(files map[string]string) {
+				files["demo/locales/en.toml"] = "not_found_title = ' '\nnot_found_message = 'Missing'\n"
+			},
+			want: "not_found_title",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			site := t.TempDir()
+			existing := filepath.Join(site, "themes", "demo", "keep.txt")
+			if err := os.MkdirAll(filepath.Dir(existing), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(existing, []byte("previous"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			files := validThemeArchive()
+			test.mutate(files)
+			archive := writeThemeArchive(t, t.TempDir(), files)
+			prepared, _, err := PrepareInstall(context.Background(), InstallRequest{
+				Source: archive, Version: "1.2.0", Language: "en",
+			})
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("invalid theme preparation returned %v; want %q", err, test.want)
+			}
+			prompted := false
+			err = Install(context.Background(), prepared, InstallOptions{
+				Site: site, Confirm: func(string, bool) (bool, error) {
+					prompted = true
+					return true, nil
+				},
+			})
+			if err == nil || prompted {
+				t.Fatalf("invalid theme installation returned %v; prompted=%v", err, prompted)
+			}
+			if data, err := os.ReadFile(existing); err != nil || string(data) != "previous" {
+				t.Fatalf("invalid theme changed previous installation: %q, %v", data, err)
+			}
+		})
+	}
+}
+
 func TestInitAndInstallThemeDirectorySafety_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

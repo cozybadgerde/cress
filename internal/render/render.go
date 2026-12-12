@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
-	"maps"
-	"slices"
-	"strings"
 
 	"github.com/cozybadgerde/cress/internal/page"
+	"github.com/cozybadgerde/cress/internal/render/templatecheck"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
@@ -30,33 +28,12 @@ func NewRenderer() (*Renderer, error) {
 
 // NewPackageRenderer parses a complete theme snapshot with presentation-only helpers.
 func NewPackageRenderer(pkg theme.Package) (*Renderer, error) {
-	parsed := template.New("theme").Option("missingkey=error").Funcs(template.FuncMap{
-		"asset": pkg.AssetURL, "label": pkg.Label,
+	parsed, notFoundTitle, err := templatecheck.Parse(templatecheck.Source{
+		Name: pkg.Manifest.Name, Templates: pkg.Templates, Required: theme.RequiredTemplateNames(),
+		Asset: pkg.AssetURL, Label: pkg.Label,
 	})
-	for _, name := range slices.Sorted(maps.Keys(pkg.Templates)) {
-		if _, err := parsed.New(name).Parse(pkg.Templates[name]); err != nil {
-			return nil, fmt.Errorf("parse theme %s template %s: %w", pkg.Manifest.Name, name, err)
-		}
-	}
-	for _, name := range theme.RequiredTemplateNames() {
-		entry := parsed.Lookup(name)
-		if entry == nil || entry.Tree == nil || strings.TrimSpace(entry.Tree.Root.String()) == "" {
-			return nil, fmt.Errorf("theme %s: required template %s is missing or empty", pkg.Manifest.Name, name)
-		}
-	}
-	notFoundTitle, err := pkg.Label("not_found_title")
 	if err != nil {
 		return nil, err
-	}
-	if strings.TrimSpace(notFoundTitle) == "" {
-		return nil, fmt.Errorf("theme %s: label %q must not be empty", pkg.Manifest.Name, "not_found_title")
-	}
-	notFoundMessage, err := pkg.Label("not_found_message")
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(notFoundMessage) == "" {
-		return nil, fmt.Errorf("theme %s: label %q must not be empty", pkg.Manifest.Name, "not_found_message")
 	}
 	return &Renderer{
 		template: parsed, themeName: pkg.Manifest.Name, notFoundTitle: notFoundTitle,

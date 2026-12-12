@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/cozybadgerde/cress/internal/output"
+	"github.com/cozybadgerde/cress/internal/render/templatecheck"
 )
 
 const (
@@ -43,7 +44,6 @@ type InstallRequest struct {
 // PreparedInstall holds a validated theme package ready to install.
 type PreparedInstall struct {
 	name  string
-	pkg   Package
 	files map[string][]byte
 }
 
@@ -55,9 +55,6 @@ type InstallOptions struct {
 
 // Name returns the validated theme name.
 func (prepared PreparedInstall) Name() string { return prepared.name }
-
-// Package returns the validated package for renderer checks.
-func (prepared PreparedInstall) Package() Package { return prepared.pkg }
 
 // PrepareInstall reads and validates a local ZIP archive or HTTPS URL.
 func PrepareInstall(ctx context.Context, request InstallRequest) (prepared PreparedInstall, warnings []string, prepareErr error) {
@@ -87,8 +84,15 @@ func PrepareInstall(ctx context.Context, request InstallRequest) (prepared Prepa
 	if err != nil {
 		return prepared, warnings, fmt.Errorf("validate theme compatibility: %w", err)
 	}
+	_, _, err = templatecheck.Parse(templatecheck.Source{
+		Name: pkg.Manifest.Name, Templates: pkg.Templates, Required: RequiredTemplateNames(),
+		Asset: pkg.AssetURL, Label: pkg.Label,
+	})
+	if err != nil {
+		return prepared, warnings, fmt.Errorf("validate theme %s templates and labels: %w", pkg.Manifest.Name, err)
+	}
 	return PreparedInstall{
-		name: pkg.Manifest.Name, pkg: pkg, files: files,
+		name: pkg.Manifest.Name, files: files,
 	}, warnings, nil
 }
 
