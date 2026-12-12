@@ -40,6 +40,7 @@ type inventory struct {
 	assets   []Asset
 	files    map[string]reference
 	warnings []string
+	errors   FileErrors
 }
 
 // Load discovers local sources before resolving and rendering visible content.
@@ -83,14 +84,19 @@ func Load(ctx context.Context, site string, config Config) (prepared Prepared, w
 		config.Site.Snippets = snippets
 	}
 	prepared.Site = config.Site
+	fileErrs := found.errors
 	for index := range prepared.Pages {
 		if err := ctx.Err(); err != nil {
 			return prepared, warnings, err
 		}
-		prepared.Pages[index].Data.Site = config.Site
-		if err := renderContent(&prepared.Pages[index], config, found.files); err != nil {
-			return prepared, warnings, err
+		item := &prepared.Pages[index]
+		item.Data.Site = config.Site
+		if err := renderContent(item, config, found.files); err != nil {
+			fileErrs = append(fileErrs, FileError{Source: item.Source, Err: err})
 		}
+	}
+	if len(fileErrs) > 0 {
+		return prepared, warnings, fileErrs.sorted()
 	}
 	var listWarnings []string
 	prepared.Pages, listWarnings = prepareLists(prepared.Pages, config)
@@ -130,7 +136,9 @@ func discover(ctx context.Context, root *os.Root, config Config) (inventory, err
 }
 
 // discoverPages also returns every page, drafts included, by its asset
-// directory so draft assets and metadata are still validated.
+// directory so draft assets and metadata are still validated. Invalid pages
+// are collected in found.errors and stay link targets and asset owners, so
+// other pages are checked without follow-up errors.
 func discoverPages(ctx context.Context, root *os.Root, config Config, found *inventory) (map[string]Page, []string, error) {
 	owners := make(map[string]Page)
 	var assetRoots []string
@@ -154,10 +162,12 @@ func discoverPages(ctx context.Context, root *os.Root, config Config, found *inv
 		}
 		item, diagnostics, err := prepareMetadata(strings.TrimPrefix(name, "content/"), source, config)
 		found.warnings = append(found.warnings, diagnostics...)
-		if err != nil {
-			return err
-		}
 		owners[strings.TrimSuffix(name, ".md")+".assets"] = item
+		if err != nil {
+			found.errors = append(found.errors, FileError{Source: name, Err: err})
+			found.files[name] = reference{page: true}
+			return nil
+		}
 		if !item.Draft || config.IncludeDrafts {
 			found.pages = append(found.pages, item)
 			found.files[name] = reference{url: item.Data.URL, page: true}

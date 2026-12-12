@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cozybadgerde/cress/internal/content"
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/output"
 )
@@ -311,6 +312,35 @@ func TestBuildRejectsNonSites(t *testing.T) {
 				t.Fatalf("rejected site has writer state: %v", err)
 			}
 		})
+	}
+}
+
+func TestBuildReportsAllFileErrors(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"content/b-frontmatter.md":           "+++\ntitle = [\n+++",
+		"content/b-frontmatter.assets/a.txt": "asset of an invalid page",
+		"content/a-link.md":                  "+++\ntitle = 'Link'\n+++\n[Broken](missing.md)",
+		"content/c-valid.md":                 "+++\ntitle = 'Valid'\n+++\n[Invalid page](b-frontmatter.md)",
+		"content/posts/d-title.md":           "Body without a title",
+	})
+	_, err := generator.Build(context.Background(), site)
+	var fileErrs content.FileErrors
+	if !errors.As(err, &fileErrs) {
+		t.Fatalf("error = %v, want content.FileErrors", err)
+	}
+	var sources []string
+	for _, fileErr := range fileErrs {
+		sources = append(sources, fileErr.Source)
+	}
+	want := []string{"content/a-link.md", "content/b-frontmatter.md", "content/posts/d-title.md"}
+	if !slices.Equal(sources, want) {
+		t.Fatalf("sources = %q, want %q\n%v", sources, want, err)
+	}
+	if !strings.HasPrefix(err.Error(), "3 content files have errors\n") {
+		t.Fatalf("message = %q", err)
 	}
 }
 

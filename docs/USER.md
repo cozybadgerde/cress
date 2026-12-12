@@ -69,6 +69,11 @@ Cress writes results to standard output, and warnings and errors to standard
 error. Errors start with `error:` and make the command exit with status 1.
 Warnings start with `warning:` and don't stop the command.
 
+A failed build lists the errors in every content file, sorted by path, so you
+can fix them all before you build again. Cress lists the first 20 errors and
+says how many more there are. Problems that affect the whole site, such as an
+invalid `cress.toml`, stop the build at the first error.
+
 In a terminal, Cress uses color and marks results with `✓`. When output goes
 to a file or another program, it stays plain text. Set `NO_COLOR=1` to get
 plain text in the terminal too.
