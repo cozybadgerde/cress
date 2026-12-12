@@ -8,11 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/cozybadgerde/cress/internal/generator"
 )
+
+const watchRefreshDelay = 25 * time.Millisecond
 
 type sourceWatcher struct {
 	watcher            *fsnotify.Watcher
@@ -134,12 +137,34 @@ func (source *sourceWatcher) watchesSource(relative string) bool {
 }
 
 func (source *sourceWatcher) run(ctx context.Context) {
+	source.runEvents(ctx, source.watcher.Events, source.watcher.Errors)
+}
+
+func (source *sourceWatcher) runEvents(ctx context.Context, events <-chan fsnotify.Event, watchErrors <-chan error) {
 	defer close(source.done)
+	var refreshTimer *time.Timer
+	var refreshDue <-chan time.Time
+	defer func() {
+		if refreshTimer != nil {
+			refreshTimer.Stop()
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case event, ok := <-source.watcher.Events:
+		case <-refreshDue:
+			refreshDue = nil
+			if err := source.syncDirectories(); err != nil {
+				source.errors <- err
+				return
+			}
+			// A rebuild may have started before newly discovered directories were watched.
+			select {
+			case source.changes <- struct{}{}:
+			default:
+			}
+		case event, ok := <-events:
 			if !ok {
 				source.errors <- fmt.Errorf("source watcher closed unexpectedly")
 				return
@@ -157,26 +182,26 @@ func (source *sourceWatcher) run(ctx context.Context) {
 			if !source.watchesSource(relative) {
 				continue
 			}
+			refresh := event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename)
 			if relative == "cress.toml" {
 				// The rebuild reports parse errors; a failed refresh preserves prior paths.
 				if err := source.refreshSnippetSources(ctx); err == nil {
-					if err := source.syncDirectories(); err != nil {
-						source.errors <- err
-						return
-					}
+					refresh = true
 				}
 			}
-			if event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename) {
-				if err := source.syncDirectories(); err != nil {
-					source.errors <- err
-					return
+			if refresh && refreshDue == nil {
+				if refreshTimer == nil {
+					refreshTimer = time.NewTimer(watchRefreshDelay)
+				} else {
+					refreshTimer.Reset(watchRefreshDelay)
 				}
+				refreshDue = refreshTimer.C
 			}
 			select {
 			case source.changes <- struct{}{}:
 			default:
 			}
-		case err, ok := <-source.watcher.Errors:
+		case err, ok := <-watchErrors:
 			if !ok {
 				err = fmt.Errorf("source watcher error channel closed unexpectedly")
 			}

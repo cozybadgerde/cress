@@ -2,11 +2,15 @@ package preview
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/fsnotify/fsnotify"
 )
 
 const watcherQuietPeriod = 50 * time.Millisecond
@@ -101,6 +105,168 @@ func TestWatchingConfiguredSnippetDirectories_integration(t *testing.T) {
 	waitForQuiet(t, watcher)
 	if hasWatch(watcher, oldDirectory) || !hasWatch(watcher, filepath.Join(site, "new", "place")) {
 		t.Fatalf("corrected configuration did not replace snippet watches: %v", watcher.watcher.WatchList())
+	}
+}
+
+func TestWatchingBurstDiscoversNestedDirectories_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping native filesystem event integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "initial")
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go watcher.run(ctx)
+	defer func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	for index := range 20 {
+		writeSource(t, site, fmt.Sprintf("content/section-%d/nested/page.md", index), "initial")
+	}
+	waitForChange(t, watcher)
+	waitForQuiet(t, watcher)
+	directory := filepath.Join(site, "content", "section-19", "nested")
+	if !hasWatch(watcher, directory) {
+		t.Fatalf("new nested directory is not watched: %s", directory)
+	}
+	writeSource(t, site, "content/section-19/nested/page.md", "updated")
+	waitForChange(t, watcher)
+}
+
+func TestWatchingNotifiesAfterDirectoryRefresh_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping native filesystem event integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "initial")
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	events := make(chan fsnotify.Event)
+	go watcher.runEvents(ctx, events, nil)
+	defer func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	event := fsnotify.Event{Name: filepath.Join(site, "content", "new"), Op: fsnotify.Create}
+	select {
+	case events <- event:
+	case <-time.After(testTimeout):
+		t.Fatal("watcher did not receive event")
+	}
+	waitForChange(t, watcher)
+	waitForChange(t, watcher)
+}
+
+func TestWatchingRefreshesDuringContinuousEvents_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping native filesystem event integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "initial")
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	events := make(chan fsnotify.Event)
+	go watcher.runEvents(ctx, events, nil)
+	defer func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	writeSource(t, site, "content/new/nested/page.md", "initial")
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(time.Millisecond)
+		defer ticker.Stop()
+		event := fsnotify.Event{Name: filepath.Join(site, "content", "synthetic"), Op: fsnotify.Create}
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				select {
+				case events <- event:
+				case <-stop:
+					return
+				}
+			}
+		}
+	}()
+	defer func() { close(stop); <-done }()
+	deadline := time.NewTimer(testTimeout)
+	defer deadline.Stop()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	directory := filepath.Join(site, "content", "new", "nested")
+	for !hasWatch(watcher, directory) {
+		select {
+		case <-ticker.C:
+		case err := <-watcher.errors:
+			t.Fatal(err)
+		case <-deadline.C:
+			t.Fatal("continuous events prevented directory discovery")
+		}
+	}
+}
+
+func TestWatchingReportsErrorsWithRefreshPending_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping native filesystem event integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "initial")
+	watcher, err := newSourceWatcher(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	events := make(chan fsnotify.Event)
+	watchErrors := make(chan error)
+	go watcher.runEvents(ctx, events, watchErrors)
+	defer func() {
+		cancel()
+		if err := watcher.close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	event := fsnotify.Event{Name: filepath.Join(site, "content", "new"), Op: fsnotify.Create}
+	select {
+	case events <- event:
+	case <-time.After(testTimeout):
+		t.Fatal("watcher did not receive event")
+	}
+	failure := errors.New("test watcher failure")
+	select {
+	case watchErrors <- failure:
+	case <-time.After(testTimeout):
+		t.Fatal("watcher did not receive error")
+	}
+	select {
+	case err := <-watcher.errors:
+		if !errors.Is(err, failure) {
+			t.Fatalf("unexpected watcher error: %v", err)
+		}
+	case <-time.After(testTimeout):
+		t.Fatal("watcher did not report error")
 	}
 }
 

@@ -192,6 +192,36 @@ Run `go test -short ./...` to skip filesystem integration tests. Schema
 tests compare representative parsed TOML values with runtime validation
 without downloading schemas or using an external validation service.
 
+### Preview watcher benchmark
+
+The preview watcher waits 25 ms from the first structural event before
+refreshing directory watches. Further events in that window share the refresh;
+they do not extend the window. A refresh still walks all source trees, and an
+extended burst can require more than one walk. Preview is notified after the
+walk so that edits made before a new directory was watched are rebuilt.
+Updating individual subtrees could reduce work further, but would need separate
+handling for removals, renames, and configured snippet directories.
+
+Run the synthetic burst benchmark from the repository root:
+
+```sh
+go test ./internal/preview -run '^$' -bench '^BenchmarkSourceWatchEventBurst$' -benchtime=3x -count=3
+```
+
+Each operation sends 20 create events through the watcher and waits for 75 ms
+of quiet after the final notification. It uses a real directory tree, but does
+not measure native event delivery or preview rebuild time. On a macOS arm64
+Apple M5 with Go 1.27.5, the observed ranges were:
+
+| Content directories | Before coalescing | After coalescing |
+|---------------------|-------------------|------------------|
+| 100 | 125.4-126.0 ms | 105.2-105.9 ms |
+| 1,000 | 597.5-601.9 ms | 128.0-128.6 ms |
+
+These times include the 75 ms quiet period. The delayed refresh adds up to
+25 ms before a walk starts when the event loop is not blocked; scan duration
+and operating-system scheduling add further delay.
+
 CI runs `mise run check`, `mise run test:race`, `mise run build`, and
 `mise run check:goreleaser` with the same pinned tools on pushes to `trunk`
 and on pull requests. These tasks include the configuration/frontmatter
