@@ -47,7 +47,7 @@ func TestBuildCommand(t *testing.T) {
 			if err := cmd.Run(context.Background(), args); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(stdout.String(), "Built 2 pages") ||
+			if !strings.Contains(stdout.String(), "Built 2 pages into") || !strings.Contains(stdout.String(), "warnings).") ||
 				!strings.Contains(stderr.String(), `warning: content/index.md: unknown frontmatter field "unknown"`) {
 				t.Fatalf("stdout = %q; stderr = %q", stdout.String(), stderr.String())
 			}
@@ -106,7 +106,9 @@ func TestSiteInitCommand(t *testing.T) {
 			if err != nil || config.Theme != name {
 				t.Fatalf("selected theme: %s, %v", config.Theme, err)
 			}
-			if !strings.Contains(stdout.String(), "Created site in") {
+			if !strings.Contains(stdout.String(), "Created site in") ||
+				!strings.Contains(stdout.String(), "cress site preview") ||
+				!strings.Contains(stdout.String(), "blob/trunk/docs/USER.md") {
 				t.Fatalf("missing initialization message: %s", stdout.String())
 			}
 			for _, path := range []string{"public", ".cress", ".git"} {
@@ -222,7 +224,8 @@ func TestThemeInitCommand(t *testing.T) {
 	if err := cmd.Run(context.Background(), args); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout.String(), "Created themes/demo/") {
+	if !strings.Contains(stdout.String(), "Created "+filepath.Join(site, "themes", "demo")+"/.") ||
+		!strings.Contains(stdout.String(), "Theme guide: https://github.com/cozybadgerde/cress/blob/v1.0.0/docs/THEMES.md") {
 		t.Fatalf("missing initialization message: %s", stdout.String())
 	}
 	manifest := filepath.Join(site, "themes/demo/theme.json")

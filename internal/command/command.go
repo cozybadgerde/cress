@@ -149,7 +149,13 @@ func initSite(ctx context.Context, command *cli.Command, input io.Reader) error 
 	out := console.New(command.Root().Writer)
 	if err := errors.Join(
 		out.Success("Created site in %s.", out.Bold(directory)),
-		out.Line("Edit its cress.toml and content/, then run: %s", out.Bold(fmt.Sprintf("cress site build %q", directory))),
+		printNextSteps(out, []nextStep{
+			{siteCommand("preview", directory), "Preview while you edit"},
+			{siteCommand("build", directory), "Build into " + sitePath(directory, "public") + "/"},
+		}),
+		out.Line("\nEdit %s and %s. User guide: %s",
+			out.Bold(sitePath(directory, "cress.toml")), out.Bold(sitePath(directory, "content")+"/"),
+			docURL(command.Root().Version, userGuide)),
 	); err != nil {
 		return fmt.Errorf("report site initialization: %w", err)
 	}
@@ -186,8 +192,12 @@ func initTheme(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	out := console.New(command.Root().Writer)
-	selection := out.Bold(fmt.Sprintf("[theme] name = %q", name))
-	if err := out.Success("Created themes/%s/. Set %s in cress.toml to select it.", name, selection); err != nil {
+	if err := errors.Join(
+		out.Success("Created %s.", out.Bold(sitePath(directory, "themes", name)+"/")),
+		out.Line("\nNext steps:"),
+		out.Line("  Select it with %s in %s.", out.Bold(fmt.Sprintf("[theme] name = %q", name)), sitePath(directory, "cress.toml")),
+		out.Line("  Theme guide: %s", docURL(command.Root().Version, themeGuide)),
+	); err != nil {
 		return fmt.Errorf("report theme initialization: %w", err)
 	}
 	return nil
@@ -208,7 +218,13 @@ func buildSite(ctx context.Context, command *cli.Command) error {
 	if buildErr != nil {
 		return buildErr
 	}
-	if err := console.New(command.Root().Writer).Success("Built %s into public/.", console.Count(result.Pages, "page", "pages")); err != nil {
+	warnings := ""
+	if len(result.Warnings) > 0 {
+		warnings = " (" + console.Count(len(result.Warnings), "warning", "warnings") + ")"
+	}
+	out := console.New(command.Root().Writer)
+	pages := console.Count(result.Pages, "page", "pages")
+	if err := out.Success("Built %s into %s%s.", pages, out.Bold(sitePath(directory, "public")+"/"), warnings); err != nil {
 		return fmt.Errorf("report build result: %w", err)
 	}
 	return nil
