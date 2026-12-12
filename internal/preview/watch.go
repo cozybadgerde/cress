@@ -68,9 +68,22 @@ func (source *sourceWatcher) refreshSnippetSources(ctx context.Context) error {
 }
 
 func (source *sourceWatcher) syncDirectories() error {
-	wanted := map[string]bool{source.site: true}
+	wanted, err := discoverSourceDirectories(source.site)
+	if err != nil {
+		return err
+	}
+	snippetDirectories, err := source.addSnippetDirectories(wanted)
+	if err != nil {
+		return err
+	}
+	source.snippetDirectories = snippetDirectories
+	return source.reconcileWatches(wanted)
+}
+
+func discoverSourceDirectories(site string) (map[string]bool, error) {
+	wanted := map[string]bool{site: true}
 	for _, name := range []string{"content", "static", "themes"} {
-		err := filepath.WalkDir(filepath.Join(source.site, name), func(name string, entry fs.DirEntry, err error) error {
+		err := filepath.WalkDir(filepath.Join(site, name), func(name string, entry fs.DirEntry, err error) error {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil
 			}
@@ -83,9 +96,15 @@ func (source *sourceWatcher) syncDirectories() error {
 			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("enumerate source watches: %w", err)
+			return nil, fmt.Errorf("enumerate source watches: %w", err)
 		}
 	}
+	return wanted, nil
+}
+
+// addSnippetDirectories adds existing real parent directories of snippet
+// sources to wanted and returns them as site-relative slash paths.
+func (source *sourceWatcher) addSnippetDirectories(wanted map[string]bool) (map[string]bool, error) {
 	snippetDirectories := make(map[string]bool)
 	for _, snippet := range source.snippetSources {
 		for directory := filepath.ToSlash(filepath.Dir(filepath.FromSlash(snippet))); directory != "."; directory = filepath.ToSlash(filepath.Dir(directory)) {
@@ -95,7 +114,7 @@ func (source *sourceWatcher) syncDirectories() error {
 				continue
 			}
 			if err != nil {
-				return fmt.Errorf("inspect snippet watch directory %s: %w", name, err)
+				return nil, fmt.Errorf("inspect snippet watch directory %s: %w", name, err)
 			}
 			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 				break
@@ -104,7 +123,10 @@ func (source *sourceWatcher) syncDirectories() error {
 			snippetDirectories[directory] = true
 		}
 	}
-	source.snippetDirectories = snippetDirectories
+	return snippetDirectories, nil
+}
+
+func (source *sourceWatcher) reconcileWatches(wanted map[string]bool) error {
 	current := make(map[string]bool)
 	for _, name := range source.watcher.WatchList() {
 		current[name] = true
@@ -142,65 +164,37 @@ func (source *sourceWatcher) run(ctx context.Context) {
 
 func (source *sourceWatcher) runEvents(ctx context.Context, events <-chan fsnotify.Event, watchErrors <-chan error) {
 	defer close(source.done)
-	var refreshTimer *time.Timer
-	var refreshDue <-chan time.Time
-	defer func() {
-		if refreshTimer != nil {
-			refreshTimer.Stop()
-		}
-	}()
+	var refresh refreshSchedule
+	defer refresh.stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-refreshDue:
-			refreshDue = nil
+		case <-refresh.due:
+			refresh.due = nil
 			if err := source.syncDirectories(); err != nil {
 				source.errors <- err
 				return
 			}
 			// A rebuild may have started before newly discovered directories were watched.
-			select {
-			case source.changes <- struct{}{}:
-			default:
-			}
+			source.notifyChange()
 		case event, ok := <-events:
 			if !ok {
 				source.errors <- fmt.Errorf("source watcher closed unexpectedly")
 				return
 			}
-			relative, err := filepath.Rel(source.site, event.Name)
+			action, err := source.inspectEvent(ctx, event)
 			if err != nil {
 				source.errors <- err
 				return
 			}
-			if relative == "." && event.Has(fsnotify.Remove|fsnotify.Rename) {
-				source.errors <- fmt.Errorf("site directory moved or removed")
-				return
-			}
-			relative = filepath.ToSlash(relative)
-			if !source.watchesSource(relative) {
+			if action == ignoreEvent {
 				continue
 			}
-			refresh := event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename)
-			if relative == "cress.toml" {
-				// The rebuild reports parse errors; a failed refresh preserves prior paths.
-				if err := source.refreshSnippetSources(ctx); err == nil {
-					refresh = true
-				}
+			if action == refreshWatches {
+				refresh.schedule()
 			}
-			if refresh && refreshDue == nil {
-				if refreshTimer == nil {
-					refreshTimer = time.NewTimer(watchRefreshDelay)
-				} else {
-					refreshTimer.Reset(watchRefreshDelay)
-				}
-				refreshDue = refreshTimer.C
-			}
-			select {
-			case source.changes <- struct{}{}:
-			default:
-			}
+			source.notifyChange()
 		case err, ok := <-watchErrors:
 			if !ok {
 				err = fmt.Errorf("source watcher error channel closed unexpectedly")
@@ -208,6 +202,72 @@ func (source *sourceWatcher) runEvents(ctx context.Context, events <-chan fsnoti
 			source.errors <- fmt.Errorf("source watching failed: %w", err)
 			return
 		}
+	}
+}
+
+type eventAction int
+
+const (
+	ignoreEvent eventAction = iota
+	rebuildSite
+	refreshWatches
+)
+
+// inspectEvent classifies an event and reloads snippet sources after
+// configuration changes.
+func (source *sourceWatcher) inspectEvent(ctx context.Context, event fsnotify.Event) (eventAction, error) {
+	relative, err := filepath.Rel(source.site, event.Name)
+	if err != nil {
+		return ignoreEvent, err
+	}
+	if relative == "." && event.Has(fsnotify.Remove|fsnotify.Rename) {
+		return ignoreEvent, fmt.Errorf("site directory moved or removed")
+	}
+	relative = filepath.ToSlash(relative)
+	if !source.watchesSource(relative) {
+		return ignoreEvent, nil
+	}
+	action := rebuildSite
+	if event.Has(fsnotify.Create | fsnotify.Remove | fsnotify.Rename) {
+		action = refreshWatches
+	}
+	if relative == "cress.toml" {
+		// The rebuild reports parse errors; a failed refresh preserves prior paths.
+		if err := source.refreshSnippetSources(ctx); err == nil {
+			action = refreshWatches
+		}
+	}
+	return action, nil
+}
+
+func (source *sourceWatcher) notifyChange() {
+	select {
+	case source.changes <- struct{}{}:
+	default:
+	}
+}
+
+// refreshSchedule delays one watch refresh so event bursts share a directory scan.
+type refreshSchedule struct {
+	timer *time.Timer
+	due   <-chan time.Time
+}
+
+func (schedule *refreshSchedule) schedule() {
+	if schedule.due != nil {
+		return
+	}
+	if schedule.timer == nil {
+		schedule.timer = time.NewTimer(watchRefreshDelay)
+	} else {
+		schedule.timer.Reset(watchRefreshDelay)
+	}
+	schedule.due = schedule.timer.C
+}
+
+func (schedule *refreshSchedule) stop() {
+	if schedule.timer != nil {
+		schedule.timer.Stop()
 	}
 }
 
