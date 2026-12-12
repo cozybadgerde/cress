@@ -60,15 +60,18 @@ func (session *Session) Attempt(ctx context.Context, generate func(*Writer) erro
 	if err := writer.loadState(); err != nil {
 		return "", fmt.Errorf("preview target %s: %w", session.directory, writer.guidance(err))
 	}
-	attemptErr = writer.recover()
-	if attemptErr == nil {
-		attemptErr = generate(writer)
+	// Generation errors concern the site, so only output state errors name the
+	// preview target.
+	recoverErr := writer.recover()
+	var generateErr error
+	if recoverErr == nil {
+		generateErr = generate(writer)
 	}
 	token, verifyErr := writer.verifiedToken()
-	if err := errors.Join(attemptErr, verifyErr); err != nil {
-		return token, fmt.Errorf("preview target %s: %w", session.directory, err)
+	if err := errors.Join(recoverErr, verifyErr); err != nil {
+		return token, errors.Join(generateErr, fmt.Errorf("preview target %s: %w", session.directory, err))
 	}
-	return token, nil
+	return token, generateErr
 }
 
 func (writer *Writer) verifiedToken() (string, error) {

@@ -62,6 +62,17 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 	return runtime.serve(ctx)
 }
 
+const clockFormat = "15:04:05"
+
+// formatDuration rounds to milliseconds, or to tenths of a second from one
+// second up.
+func formatDuration(elapsed time.Duration) string {
+	if rounded := elapsed.Round(time.Millisecond); rounded < time.Second {
+		return fmt.Sprintf("%d ms", rounded.Milliseconds())
+	}
+	return fmt.Sprintf("%.1f s", elapsed.Round(100*time.Millisecond).Seconds())
+}
+
 type previewRuntime struct {
 	options     Options
 	out         *console.Printer
@@ -74,7 +85,6 @@ type previewRuntime struct {
 	server      *http.Server
 	served      chan error
 	address     string
-	mode        string
 	rebuilder   *rebuilder
 }
 
@@ -123,21 +133,7 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 	runtime.served = make(chan error, 1)
 	go func() { runtime.served <- runtime.server.Serve(runtime.listener) }()
 	runtime.address = "http://" + runtime.listener.Addr().String()
-	runtime.mode = "drafts excluded"
-	if options.Drafts {
-		runtime.mode = "drafts included"
-	}
-	if options.IncludeSnippets {
-		runtime.mode += ", snippets included"
-	} else {
-		runtime.mode += ", snippets excluded"
-	}
-	out := runtime.out
-	if err := errors.Join(
-		out.Success("Preview %s (%s).", out.Bold(runtime.address+runtime.pages.prefix), runtime.mode),
-		out.Line("%s", out.Dim("Refresh manually; Ctrl-C to stop.")),
-		out.Line("%s", out.Dim("Temporary output: "+session.Directory()+" (removed on stop)")),
-	); err != nil {
+	if err := runtime.reportStart(result.Pages, session.Directory()); err != nil {
 		return nil, err
 	}
 	runtime.rebuilder = &rebuilder{
@@ -145,6 +141,31 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 		directory: filepath.Join(session.Directory(), "public"), token: result.Token,
 	}
 	return runtime, nil
+}
+
+func (runtime *previewRuntime) reportStart(pages int, directory string) error {
+	drafts, snippets := "excluded (--drafts includes them)", "excluded (--include-snippets includes them)"
+	if runtime.options.Drafts {
+		drafts = "included"
+	}
+	if runtime.options.IncludeSnippets {
+		snippets = "included"
+	}
+	out := runtime.out
+	return errors.Join(
+		out.Success("Preview ready: %s", console.Count(pages, "page", "pages")),
+		out.Line(""),
+		out.Line("  URL       %s", out.Bold(runtime.url())),
+		out.Line("  Drafts    %s", drafts),
+		out.Line("  Snippets  %s", snippets),
+		out.Line(""),
+		out.Line("%s", out.Dim("Refresh the browser after each rebuild. Press Ctrl-C to stop.")),
+		out.Line("%s", out.Dim("Temporary output: "+directory+" (removed on stop)")),
+	)
+}
+
+func (runtime *previewRuntime) url() string {
+	return runtime.address + runtime.pages.prefix
 }
 
 func (runtime *previewRuntime) close() error {
@@ -203,14 +224,16 @@ func (runtime *previewRuntime) serve(ctx context.Context) error {
 			due = timer.C
 		case <-due:
 			due = nil
+			started := time.Now()
 			outcome := runtime.rebuilder.rebuild(ctx)
+			elapsed, at := time.Since(started), started.Format(clockFormat)
 			if outcome.stopped {
 				return outcome.err
 			}
 			next, buildErr := outcome.result, outcome.err
 			if outcome.prefixChanged {
 				out := runtime.out
-				if err := out.Line("Preview URL changed: %s (%s).", out.Bold(runtime.address+runtime.pages.prefix), runtime.mode); err != nil {
+				if err := out.Line("%s  URL changed: %s", out.Dim(at), out.Bold(runtime.url())); err != nil {
 					return errors.Join(buildErr, err)
 				}
 			}
@@ -220,16 +243,17 @@ func (runtime *previewRuntime) serve(ctx context.Context) error {
 			if buildErr != nil {
 				var report error
 				if errors.Is(buildErr, output.ErrBusy) {
-					report = runtime.errs.Warnings([]string{"rebuild blocked; retry pending: " + buildErr.Error()})
+					report = runtime.errs.Warnings([]string{"rebuild at " + at + " is waiting for another Cress build; retrying"})
 					timer.Reset(retryDelay)
 					due = timer.C
 				} else {
-					report = runtime.errs.Error(fmt.Errorf("rebuild failed; serving verified output: %w", buildErr))
+					report = runtime.errs.Error(fmt.Errorf("rebuild at %s failed; still serving the last successful build\n%w", at, buildErr))
 				}
 				if report != nil {
 					return report
 				}
-			} else if err := runtime.out.Success("Rebuilt %s: %s (%s).", console.Count(next.Pages, "page", "pages"), runtime.address+runtime.pages.prefix, runtime.mode); err != nil {
+			} else if err := runtime.out.Line("%s  %s", runtime.out.Dim(at), runtime.out.MarkSuccess(
+				"Rebuilt "+console.Count(next.Pages, "page", "pages")+" in "+formatDuration(elapsed))); err != nil {
 				return err
 			}
 		}

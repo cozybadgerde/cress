@@ -96,7 +96,7 @@ func startTestPreview(t *testing.T, options Options, build buildFunc) (string, *
 		}
 	}
 	t.Cleanup(stop)
-	text := waitFor(t, stdout, "Preview http://")
+	text := waitFor(t, stdout, "URL       http://")
 	url := regexp.MustCompile(`http://127\.0\.0\.1:\d+`).FindString(text)
 	if url == "" {
 		t.Fatal("missing loopback URL: " + text)
@@ -151,7 +151,7 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	first, stdout, stderr, stopFirst := startTestPreview(t, options, generator.BuildPreview)
 	options.Drafts = true
 	second, secondOut, secondErr, stopSecond := startTestPreview(t, options, generator.BuildPreview)
-	if !strings.Contains(stdout.snapshot(), "drafts excluded") || !strings.Contains(secondOut.snapshot(), "drafts included") {
+	if !strings.Contains(stdout.snapshot(), "Drafts    excluded") || !strings.Contains(secondOut.snapshot(), "Drafts    included") {
 		t.Fatal("draft mode not communicated")
 	}
 	for _, test := range []struct {
@@ -179,8 +179,8 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nAfter contention")
-	waitFor(t, stderr, "retry pending")
-	waitFor(t, secondErr, "retry pending")
+	waitFor(t, stderr, "is waiting for another Cress build; retrying")
+	waitFor(t, secondErr, "is waiting for another Cress build; retrying")
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,10 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 		}
 	}
 	writeSource(t, site, "content/index.md", "missing title")
-	waitFor(t, stderr, "rebuild failed")
+	failure := waitFor(t, stderr, "content/index.md: published pages require a title")
+	if !strings.Contains(failure, "failed; still serving the last successful build\n  content/index.md:") {
+		t.Fatalf("content error is not reported directly below the rebuild failure:\n%s", failure)
+	}
 	_, body := getPage(t, first+"/company/")
 	if !strings.Contains(body, "After contention") {
 		t.Fatal("invalid edit replaced last good output")
@@ -207,7 +210,7 @@ func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	if err := os.Rename(filepath.Join(site, "cress.next"), filepath.Join(site, "cress.toml")); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, stdout, "Preview URL changed: "+first+"/changed/")
+	waitFor(t, stdout, "URL changed: "+first+"/changed/")
 	awaitBody(t, first+"/changed/", "Corrected")
 	deployed, err := os.ReadFile(filepath.Join(site, "public/index.html"))
 	if err != nil || !strings.Contains(string(deployed), "Original") || strings.Contains(string(deployed), "Private preview body") {
@@ -232,7 +235,7 @@ body_end = ["snippets/end.html"]
 
 	options := Options{Directory: site, Version: "dev", Port: 0}
 	without, output, _, stopWithout := startTestPreview(t, options, generator.BuildPreview)
-	if !strings.Contains(output.snapshot(), "snippets excluded") {
+	if !strings.Contains(output.snapshot(), "Snippets  excluded") {
 		t.Fatal("default preview did not report snippets as excluded")
 	}
 	_, body := getPage(t, without+"/")
@@ -242,7 +245,7 @@ body_end = ["snippets/end.html"]
 
 	options.IncludeSnippets = true
 	with, outputWith, errorsWith, stopWith := startTestPreview(t, options, generator.BuildPreview)
-	if !strings.Contains(outputWith.snapshot(), "snippets included") {
+	if !strings.Contains(outputWith.snapshot(), "Snippets  included") {
 		t.Fatal("opt-in preview did not report snippets as included")
 	}
 	_, body = getPage(t, with+"/")
@@ -253,7 +256,7 @@ body_end = ["snippets/end.html"]
 
 	writeSource(t, site, "snippets/replacement.html", `<meta name="replacement-snippet">`)
 	writeSource(t, site, "cress.toml", "[snippets]\nhead = [1]")
-	waitFor(t, errorsWith, "rebuild failed")
+	waitFor(t, errorsWith, "failed; still serving the last successful build")
 	if !strings.Contains(errorsWith.snapshot(), "snippets.head[0]") {
 		t.Fatalf("rebuild did not report invalid configuration: %s", errorsWith.snapshot())
 	}
@@ -404,7 +407,7 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 	go func() {
 		done <- run(ctx, Options{Directory: site, Version: "dev", Output: stdout, Errors: stderr}, build)
 	}()
-	waitFor(t, stdout, "Preview http://")
+	waitFor(t, stdout, "URL       http://")
 	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nChange")
 	select {
 	case err := <-done:

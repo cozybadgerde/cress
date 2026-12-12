@@ -65,12 +65,16 @@ func (printer *Printer) Warnings(warnings []string) error {
 
 // Success writes a completed result, marked only when styled.
 func (printer *Printer) Success(format string, args ...any) error {
-	message := fmt.Sprintf(format, args...)
-	if printer.styled {
-		message = printer.style(successMark, ansiBold+ansiGreen) + " " + message
-	}
-	_, err := fmt.Fprintln(printer.writer, message)
+	_, err := fmt.Fprintln(printer.writer, printer.MarkSuccess(fmt.Sprintf(format, args...)))
 	return err
+}
+
+// MarkSuccess prefixes a completed result with a mark when styled.
+func (printer *Printer) MarkSuccess(message string) string {
+	if !printer.styled {
+		return message
+	}
+	return printer.style(successMark, ansiBold+ansiGreen) + " " + message
 }
 
 // Hint writes an indented note, such as why an answer was not accepted.

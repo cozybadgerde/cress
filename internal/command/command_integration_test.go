@@ -294,7 +294,7 @@ func TestPreviewSignalProcess(t *testing.T) {
 	go func() {
 		scanner := bufio.NewScanner(stdout)
 		for scanner.Scan() {
-			if strings.Contains(scanner.Text(), "Preview http://127.0.0.1:") {
+			if strings.Contains(scanner.Text(), "URL       http://127.0.0.1:") {
 				ready <- true
 				return
 			}
