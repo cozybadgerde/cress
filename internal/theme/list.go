@@ -26,19 +26,13 @@ type Available struct {
 // List returns built-in themes and local theme directory names without
 // validating local packages.
 func List(ctx context.Context, site string) (themes []Available, listErr error) {
-	builtins, err := fs.ReadDir(embedded, "builtin")
-	if err != nil {
-		return nil, fmt.Errorf("list built-in themes: %w", err)
-	}
+	builtins := BuiltinNames()
 	names := make(map[string]*Available, len(builtins))
-	for _, entry := range builtins {
+	for _, name := range builtins {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !entry.IsDir() {
-			continue
-		}
-		names[entry.Name()] = &Available{Name: entry.Name(), Builtin: true}
+		names[name] = &Available{Name: name, Builtin: true}
 	}
 
 	root, err := os.OpenRoot(site)

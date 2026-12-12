@@ -9,6 +9,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/cozybadgerde/cress/internal/scaffold"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 func promptSiteOptions(input io.Reader, output io.Writer, command *cli.Command, options *scaffold.Options) error {
@@ -18,7 +19,7 @@ func promptSiteOptions(input io.Reader, output io.Writer, command *cli.Command, 
 		value       *string
 	}{
 		{"title", "Site title", &options.Title},
-		{"theme", "Built-in theme (poppy, clover, anemone)", &options.Theme},
+		{"theme", "Built-in theme (" + strings.Join(theme.BuiltinNames(), ", ") + ")", &options.Theme},
 		{"language", "Site language", &options.Language},
 		{"host", "Public host (optional)", &host},
 		{"path", "Deployment path", &options.Path},

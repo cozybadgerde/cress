@@ -4,9 +4,44 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestBuiltinInventoryListsResolvableThemes_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	names := BuiltinNames()
+	if len(names) == 0 || !slices.IsSorted(names) || !slices.Contains(names, DefaultName) {
+		t.Fatalf("invalid built-in inventory: %v", names)
+	}
+	site := t.TempDir()
+	listed, err := List(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != len(names) {
+		t.Fatalf("listed themes=%v, built-ins=%v", listed, names)
+	}
+	for index, name := range names {
+		if !ValidName(name) || !IsBuiltin(name) || listed[index] != (Available{Name: name, Builtin: true}) {
+			t.Errorf("inconsistent built-in %q: %+v", name, listed[index])
+		}
+		pkg, _, err := Load(context.Background(), Request{
+			Site: site, Name: name, Language: "en", Prefix: "/", Version: "dev",
+		})
+		if err != nil || pkg.Manifest.Name != name {
+			t.Errorf("resolve built-in %q: manifest=%+v error=%v", name, pkg.Manifest, err)
+		}
+	}
+	for _, absent := range []string{"not-a-theme", "skeleton", "../poppy"} {
+		if IsBuiltin(absent) || slices.Contains(names, absent) {
+			t.Errorf("absent name %q advertised as built-in", absent)
+		}
+	}
+}
 
 func TestLoadRejectsIncompatibleEmbeddedAndLocalThemes_integration(t *testing.T) {
 	if testing.Short() {

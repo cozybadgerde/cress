@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/cozybadgerde/cress/internal/command"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 func TestCommands(t *testing.T) {
@@ -33,7 +34,7 @@ func TestCommands(t *testing.T) {
 		{name: "unknown root command", args: []string{"unknown"}, wantError: true},
 		{name: "unknown site command", args: []string{"site", "unknown"}, wantError: true},
 		{name: "unknown theme command", args: []string{"theme", "unknown"}, wantError: true},
-		{name: "site init help", args: []string{"site", "init", "--help"}, want: "--theme"},
+		{name: "site init help", args: []string{"site", "init", "--help"}, want: strings.Join(theme.BuiltinNames(), ", ")},
 		{name: "invalid init theme", args: []string{"site", "init", "--theme", "unknown"}, wantError: true},
 		{name: "unknown option", args: []string{"--unknown"}, wantError: true},
 		{name: "too many directories", args: []string{"site", "build", "one", "two"}, wantError: true},

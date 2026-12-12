@@ -102,7 +102,7 @@ The following options are available to scripts and interactive setup:
 | Flag | Purpose | Default |
 |---|---|---|
 | `--title` | Site title | `Your name` |
-| `--theme` | Built-in theme: `poppy`, `clover`, or `anemone` | `poppy` |
+| `--theme` | Built-in theme; see [choosing a theme](#choosing-a-theme) | `poppy` |
 | `--language` | Site language and theme labels | `en` |
 | `--host` | Public origin, such as `https://example.org` | Unset |
 | `--path` | Deployment path, such as `/mysite/` | `/` |

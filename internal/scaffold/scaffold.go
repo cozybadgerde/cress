@@ -36,7 +36,7 @@ func DefaultOptions() Options {
 // Init creates a ready-to-build site without adopting or overwriting files.
 func Init(ctx context.Context, directory string, options Options) (initErr error) {
 	if !theme.IsBuiltin(options.Theme) {
-		return fmt.Errorf("site init theme must be poppy, clover, or anemone, got %q", options.Theme)
+		return fmt.Errorf("site init theme must be one of %s, got %q", strings.Join(theme.BuiltinNames(), ", "), options.Theme)
 	}
 	config, err := siteConfig(options)
 	if err != nil {

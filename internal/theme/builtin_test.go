@@ -15,7 +15,7 @@ import (
 )
 
 func TestBuiltinPackagesAndExactLabels(t *testing.T) {
-	for _, name := range []string{"poppy", "clover", "anemone"} {
+	for _, name := range BuiltinNames() {
 		source, err := fs.Sub(embedded, "builtin/"+name)
 		if err != nil {
 			t.Fatal(err)
@@ -44,7 +44,7 @@ func TestBuiltinPackagesAndExactLabels(t *testing.T) {
 
 func TestBuiltinDefaultPaletteContrast(t *testing.T) {
 	variable := regexp.MustCompile(`--([a-z-]+):\s*(#[0-9a-f]{6})`)
-	for _, name := range []string{"poppy", "clover", "anemone"} {
+	for _, name := range BuiltinNames() {
 		data, err := embedded.ReadFile("builtin/" + name + "/public/site.css")
 		if err != nil {
 			t.Fatal(err)
@@ -82,7 +82,7 @@ func TestBuiltinDefaultPaletteContrast(t *testing.T) {
 }
 
 func TestBuiltinOptionalHeadingDates(t *testing.T) {
-	for _, name := range []string{"poppy", "clover", "anemone"} {
+	for _, name := range BuiltinNames() {
 		t.Run(name, func(t *testing.T) { testOptionalHeadingDates(t, name) })
 	}
 }

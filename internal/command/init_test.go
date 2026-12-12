@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/cozybadgerde/cress/internal/scaffold"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 func TestPromptSiteOptions(t *testing.T) {
@@ -61,6 +62,9 @@ func TestPromptSiteOptions(t *testing.T) {
 			}
 			if test.absent != "" && strings.Contains(output.String(), test.absent) {
 				t.Fatalf("prompted for a supplied flag: %q", output.String())
+			}
+			if test.absent == "" && !strings.Contains(output.String(), strings.Join(theme.BuiltinNames(), ", ")) {
+				t.Fatalf("theme prompt omitted built-in choices: %q", output.String())
 			}
 		})
 	}

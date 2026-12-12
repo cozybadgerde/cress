@@ -8,17 +8,34 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 )
 
-//go:embed skeleton builtin
+//go:embed skeleton builtin builtin/*/theme.json
 var embedded embed.FS
 
 // DefaultName selects the freelancer theme when no name is configured.
 const DefaultName = "poppy"
 
+// BuiltinNames returns the embedded theme directory names in alphabetical order.
+func BuiltinNames() []string {
+	entries, err := embedded.ReadDir("builtin")
+	if err != nil {
+		// The embed pattern requires a theme manifest below this directory.
+		panic(fmt.Errorf("read embedded themes: %w", err))
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
 // IsBuiltin reports which complete themes ship with the executable.
-func IsBuiltin(name string) bool { return name == "poppy" || name == "clover" || name == "anemone" }
+func IsBuiltin(name string) bool { return slices.Contains(BuiltinNames(), name) }
 
 // CheckBuiltinLanguage verifies that a bundled theme has all its English label keys.
 func CheckBuiltinLanguage(ctx context.Context, name, language string) error {

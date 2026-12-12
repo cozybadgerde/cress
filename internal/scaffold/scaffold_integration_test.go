@@ -11,6 +11,7 @@ import (
 	"github.com/cozybadgerde/cress/internal/content"
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/scaffold"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 func initOptions(name string) scaffold.Options {
@@ -23,7 +24,7 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
 	}
-	for _, name := range []string{"poppy", "clover", "anemone"} {
+	for _, name := range theme.BuiltinNames() {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
 			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
@@ -118,7 +119,7 @@ func TestInitializedConfigOptionalExamples(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
 	}
-	for _, name := range []string{"poppy", "clover", "anemone"} {
+	for _, name := range theme.BuiltinNames() {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
 			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {

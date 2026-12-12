@@ -32,8 +32,8 @@ path = "/"
 # focus = "top" # Part kept visible when cropped: center, top, bottom-left, ...
 
 [theme]
-# Built-in themes: "poppy" (default), "clover", or "anemone". A theme folder
-# in themes/<name>/ is used instead, including one with a built-in name.
+# Run "cress theme list" to see built-in and local themes. A theme folder in
+# themes/<name>/ overrides the built-in theme with the same name.
 # Find more themes and installation instructions at:
 # https://github.com/cozybadgerde/cress-themes
 name = "poppy"

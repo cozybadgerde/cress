@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/urfave/cli/v3"
@@ -70,7 +71,7 @@ func NewCommand(deps Deps) *cli.Command {
 						},
 						Flags: []cli.Flag{
 							&cli.StringFlag{Name: "title", Value: defaults.Title, Usage: "Site title"},
-							&cli.StringFlag{Name: "theme", Value: defaults.Theme, Usage: "Built-in theme: poppy, clover, or anemone"},
+							&cli.StringFlag{Name: "theme", Value: defaults.Theme, Usage: "Built-in theme: " + strings.Join(theme.BuiltinNames(), ", ")},
 							&cli.StringFlag{Name: "language", Value: defaults.Language, Usage: "Site language and theme labels"},
 							&cli.StringFlag{Name: "host", Usage: "Public HTTP or HTTPS origin"},
 							&cli.StringFlag{Name: "path", Value: defaults.Path, Usage: "Deployment path"},
