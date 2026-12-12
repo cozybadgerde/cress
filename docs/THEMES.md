@@ -189,9 +189,8 @@ Templates receive prepared values:
   font to its role and provide a readable fallback stack. Themes do not fetch
   remote fonts.
 - Render `.Site.Stylesheets` as ordered `<link rel="stylesheet">` elements
-  inside `<head>`, after theme and brand styles. Cress fails a build if a
-  configured stylesheet is missing from the head or links appear out of
-  order. The stylesheet contents stay unchanged.
+  inside `<head>`, after theme and brand styles. The stylesheet contents stay
+  unchanged.
 - URLs already include the prefix, dates are validated, and descriptions are
   inherited. Don't rebuild or reinterpret them.
 - Show `.Entries` in the given order. Entries have the same fields as pages,
@@ -206,8 +205,13 @@ Templates receive prepared values:
   Never turn other values into trusted HTML.
 - Render `.Site.Snippets.Head` inside `<head>` and `.Site.Snippets.BodyEnd`
   immediately before `</body>`. Use the shared document templates or preserve
-  those positions in your own layout. Cress fails a build if configured
-  fragments are missing, out of order, or in the wrong section.
+  those positions in your own layout.
+- Cress fails a build if a configured stylesheet URL or head snippet is
+  missing, out of order, or not followed by `</head>`, or if a `body_end`
+  snippet is missing, out of order, or not after `</head>`. The check compares
+  text only. It doesn't parse HTML, so it can't tell whether an item sits in a
+  comment or script, or whether `body_end` snippets come right before
+  `</body>`.
 - Snippets are trusted publisher HTML. The renderer does not sanitize or
   execute them. Visitors' browsers may run scripts or contact services.
 - Cress doesn't measure images. To avoid layout

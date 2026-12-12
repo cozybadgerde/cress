@@ -122,7 +122,7 @@ func TestRenderSiteStylesheets(t *testing.T) {
 	}
 }
 
-func TestRenderRequiresSnippetPlacement(t *testing.T) {
+func TestRenderRequiresPlacement(t *testing.T) {
 	renderer := &Renderer{
 		template:  template.Must(template.New("page.gohtml").Parse("<html><head></head><body></body></html>")),
 		themeName: "broken-theme",
@@ -131,222 +131,71 @@ func TestRenderRequiresSnippetPlacement(t *testing.T) {
 		Type: page.Ordinary,
 		Site: page.Site{Snippets: page.Snippets{Head: []template.HTML{"<meta name=\"missing\">"}}},
 	})
-	if err == nil || !strings.Contains(err.Error(), "broken-theme") ||
-		!strings.Contains(err.Error(), "inside <head>") {
-		t.Fatalf("placement error = %v", err)
+	want := "theme broken-theme: configured snippet snippets.head[0] is missing from <head> or out of order"
+	if err == nil || err.Error() != want {
+		t.Fatalf("placement error = %v; want %q", err, want)
 	}
 }
 
-func TestRenderRequiresStylesheetPlacement(t *testing.T) {
-	for _, test := range []struct {
-		name, source string
-	}{
-		{name: "missing", source: `<html><head></head><body></body></html>`},
-		{name: "out of order", source: `<html><head><link rel="stylesheet" href="/second.css"><link rel="stylesheet" href="/first.css"></head><body></body></html>`},
-		{name: "commented link", source: `<!-- <head><link rel="stylesheet" href="/first.css"></head> --><html><head></head><body></body></html>`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			renderer := &Renderer{
-				template:  template.Must(template.New("page.gohtml").Parse(test.source)),
-				themeName: "broken-theme",
-			}
-			_, err := renderer.Render(page.Page{
-				Type: page.Ordinary,
-				Site: page.Site{Stylesheets: []string{"/first.css", "/second.css"}},
-			})
-			if err == nil || !strings.Contains(err.Error(), "broken-theme") ||
-				!strings.Contains(err.Error(), "configured stylesheets") {
-				t.Fatalf("placement error = %v", err)
-			}
-		})
-	}
-}
-
-func TestRenderStylesheetLinkAttributeVariations(t *testing.T) {
-	renderer := &Renderer{
-		template: template.Must(template.New("page.gohtml").Parse(
-			`<html><HEAD title="head > content"><LINK title='link > content' HREF='/first.css' REL='StyleSheet' media='screen'>` +
-				"<!-- <link rel=\"stylesheet\" href=\"/comment.css\"> -->" +
-				"<link\nREL=\"StyleSheet\"\nHREF=\"/second.css\"></HEAD><body></body></html>",
-		)),
-		themeName: "custom-theme",
-	}
-	_, err := renderer.Render(page.Page{
-		Type: page.Ordinary,
-		Site: page.Site{Stylesheets: []string{"/first.css", "/second.css"}},
-	})
-	if err != nil {
-		t.Fatalf("valid stylesheet links were rejected: %v", err)
-	}
-}
-
-func TestRenderRequiresSnippetOutsideHTMLComments(t *testing.T) {
-	renderer := &Renderer{
-		template: template.Must(template.New("page.gohtml").Parse(
-			`<!-- <head><meta name="required"></head> --><html><head></head><body></body></html>`,
-		)),
-		themeName: "commented-theme",
-	}
-	_, err := renderer.Render(page.Page{
-		Type: page.Ordinary,
-		Site: page.Site{Snippets: page.Snippets{Head: []template.HTML{`<meta name="required">`}}},
-	})
-	if err == nil || !strings.Contains(err.Error(), "inside <head>") {
-		t.Fatalf("commented snippet satisfied placement check: %v", err)
-	}
-}
-
-func TestRenderRequiresSnippetsInOrder(t *testing.T) {
-	renderer := &Renderer{
-		template: template.Must(template.New("page.gohtml").Parse(
-			`<html><head><meta name="second"><meta name="first"></head><body></body></html>`,
-		)),
-		themeName: "out-of-order-theme",
-	}
-	_, err := renderer.Render(page.Page{
-		Type: page.Ordinary,
-		Site: page.Site{Snippets: page.Snippets{
-			Head: []template.HTML{`<meta name="first">`, `<meta name="second">`},
-		}},
-	})
-	if err == nil || !strings.Contains(err.Error(), "rendered in order") {
-		t.Fatalf("out-of-order snippets passed placement check: %v", err)
-	}
-}
-
-func TestSnippetPlacementWithRawTextAndComments(t *testing.T) {
+func TestVerifyPlacement(t *testing.T) {
+	stylesheets := []string{"/first.css", "/style.css?one=1&two=2"}
+	head := []template.HTML{`<meta name="one">`, `<script>const text = "</head>";</script>`}
+	body := []template.HTML{`<script>first()</script>`, "", `<script>second()</script>`}
 	for _, test := range []struct {
 		name     string
 		document string
-		snippets page.Snippets
-		wantErr  bool
+		site     page.Site
+		wantErr  string
 	}{
+		{name: "nothing configured", document: "<p>no head</p>"},
 		{
-			name:     "script text in head",
-			document: `<html><head><script>const text = "</head>";</script></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<script>const text = "</head>";</script>`}},
+			name: "all items in place",
+			document: `<html><HEAD><link rel="stylesheet" href="/first.css">` +
+				`<link rel="stylesheet" href="/style.css?one=1&amp;two=2">` +
+				`<meta name="one"><script>const text = "</head>";</script></HEAD>` +
+				`<body><p>text</p><script>first()</script><script>second()</script></body></html>`,
+			site: page.Site{Stylesheets: stylesheets, Snippets: page.Snippets{Head: head, BodyEnd: body}},
 		},
 		{
-			name:     "style text in head",
-			document: `<html><head><style>.example::after { content: "</head>"; }</style></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<style>.example::after { content: "</head>"; }</style>`}},
+			name:     "stylesheets out of order",
+			document: `<head><link href="/style.css?one=1&amp;two=2"><link href="/first.css"></head>`,
+			site:     page.Site{Stylesheets: stylesheets},
+			wantErr:  "configured stylesheet /style.css?one=1&two=2 is missing from <head> or out of order",
 		},
 		{
-			name:     "script text in body",
-			document: `<html><head></head><body><script>const text = "</body>";</script></body></html>`,
-			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>const text = "</body>";</script>`}},
+			name:     "head snippet in body",
+			document: `<head></head><body><meta name="one"></body>`,
+			site:     page.Site{Snippets: page.Snippets{Head: head[:1]}},
+			wantErr:  "configured stylesheets and head snippets must be rendered inside <head>",
 		},
 		{
-			name:     "comment markers inside script text",
-			document: `<html><head><script>const text = "<!-- marker -->";</script></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<script>const text = "<!-- marker -->";</script>`}},
+			name:     "body snippet in head",
+			document: `<head><script>first()</script></head><body></body>`,
+			site:     page.Site{Snippets: page.Snippets{BodyEnd: body[:1]}},
+			wantErr:  "configured snippet snippets.body_end[0] is missing from <body> or out of order",
 		},
 		{
-			name:     "head fragment contains comment",
-			document: `<html><head><!-- analytics --><meta name="analytics"></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<!-- analytics --><meta name="analytics">`}},
+			name:     "body snippet without head",
+			document: `<body><script>first()</script></body>`,
+			site:     page.Site{Snippets: page.Snippets{BodyEnd: body[:1]}},
+			wantErr:  "configured body_end snippets must be rendered after </head>",
 		},
 		{
-			name:     "body fragment contains comment",
-			document: `<html><head></head><body><!-- analytics --><script>finish()</script><!-- trailing --></body></html>`,
-			snippets: page.Snippets{BodyEnd: []template.HTML{`<!-- analytics --><script>finish()</script>`}},
-		},
-		{
-			name:     "comments between body fragments",
-			document: `<html><head></head><body><script>first()</script><!-- between --><script>second()</script></body></html>`,
-			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>first()</script>`, `<script>second()</script>`}},
-		},
-		{
-			name:     "commented fragment before live fragment",
-			document: `<html><head><!-- <meta name="one"> --><meta name="one"><meta name="two"></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`, `<meta name="two">`}},
-		},
-		{
-			name:     "fragment hidden in enclosing comment",
-			document: `<html><head><!-- prefix <meta name="one"> suffix --></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
-			wantErr:  true,
-		},
-		{
-			name:     "comment fragment hidden in enclosing comment",
-			document: `<html><head><!-- outer <!-- inner --> --></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<!-- inner -->`}},
-			wantErr:  true,
-		},
-		{
-			name:     "body fragment hidden in enclosing comment",
-			document: `<html><head></head><body><!-- <script>finish()</script> --></body></html>`,
-			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>finish()</script>`}},
-			wantErr:  true,
-		},
-		{
-			name:     "fragment inside script text",
-			document: `<html><head><script>const text = '<meta name="one">';</script></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
-			wantErr:  true,
-		},
-		{
-			name:     "fragment inside self-closing script",
-			document: `<html><head><script/>const text = '<meta name="one">';</script></head><body></body></html>`,
-			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
-			wantErr:  true,
-		},
-		{
-			name:     "body fragment followed by content",
-			document: `<html><head></head><body><!-- analytics --><script>finish()</script><p>after</p></body></html>`,
-			snippets: page.Snippets{BodyEnd: []template.HTML{`<!-- analytics --><script>finish()</script>`}},
-			wantErr:  true,
+			name:     "body snippets out of order",
+			document: `<head></head><body><script>second()</script><script>first()</script></body>`,
+			site:     page.Site{Snippets: page.Snippets{BodyEnd: body}},
+			wantErr:  "configured snippet snippets.body_end[2] is missing from <body> or out of order",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := verifySnippetPlacement([]byte(test.document), "test", test.snippets)
-			if (err != nil) != test.wantErr {
-				t.Fatalf("placement error = %v; want error = %v", err, test.wantErr)
+			err := verifyPlacement([]byte(test.document), "test", test.site)
+			if test.wantErr == "" && err != nil {
+				t.Fatalf("placement error = %v", err)
+			}
+			if test.wantErr != "" && (err == nil || err.Error() != "theme test: "+test.wantErr) {
+				t.Fatalf("placement error = %v; want %q", err, test.wantErr)
 			}
 		})
-	}
-}
-
-func TestStylesheetPlacementIgnoresRawText(t *testing.T) {
-	for _, test := range []struct {
-		name, head string
-		wantErr    bool
-	}{
-		{
-			name: "script before real links",
-			head: `<script>const text = "</head>";</script>` +
-				`<link rel="stylesheet" href="/first.css"><link rel="stylesheet" href="/second.css">`,
-		},
-		{
-			name: "style before real links",
-			head: `<style>.example::after { content: "</head>"; }</style>` +
-				`<link rel="stylesheet" href="/first.css"><link rel="stylesheet" href="/second.css">`,
-		},
-		{
-			name:    "link inside script is not a stylesheet",
-			head:    `<script>const text = '<link rel="stylesheet" href="/first.css">';</script>` + `<link rel="stylesheet" href="/second.css">`,
-			wantErr: true,
-		},
-		{
-			name:    "links remain ordered",
-			head:    `<style>.x { content: "</head>"; }</style>` + `<link rel="stylesheet" href="/second.css"><link rel="stylesheet" href="/first.css">`,
-			wantErr: true,
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			document := []byte("<html><head>" + test.head + "</head><body></body></html>")
-			err := verifyStylesheetPlacement(document, "test", []string{"/first.css", "/second.css"})
-			if (err != nil) != test.wantErr {
-				t.Fatalf("placement error = %v; want error = %v", err, test.wantErr)
-			}
-		})
-	}
-}
-
-func TestStylesheetPlacementHandlesEscapedURLs(t *testing.T) {
-	document := []byte(`<html><head><link rel="stylesheet" href="/style.css?one=1&amp;two=2"></head></html>`)
-	if err := verifyStylesheetPlacement(document, "test", []string{"/style.css?one=1&two=2"}); err != nil {
-		t.Fatal(err)
 	}
 }
 

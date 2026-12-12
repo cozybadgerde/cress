@@ -68,10 +68,7 @@ func (renderer *Renderer) render(name string, prepared page.Page) ([]byte, error
 	if err := renderer.template.ExecuteTemplate(&output, name, prepared); err != nil {
 		return nil, fmt.Errorf("render theme template %s: %w", name, err)
 	}
-	if err := verifyStylesheetPlacement(output.Bytes(), renderer.themeName, prepared.Site.Stylesheets); err != nil {
-		return nil, err
-	}
-	if err := verifySnippetPlacement(output.Bytes(), renderer.themeName, prepared.Site.Snippets); err != nil {
+	if err := verifyPlacement(output.Bytes(), renderer.themeName, prepared.Site); err != nil {
 		return nil, err
 	}
 	return output.Bytes(), nil
