@@ -2,14 +2,37 @@ package output
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 )
+
+const sessionPattern = "cress-preview-*"
+
+// Session owns one private temporary target created for a single preview.
+type Session struct {
+	directory string
+	site      string
+}
+
+// NewSession creates a fresh private target without inspecting deployable output.
+func NewSession(site string) (*Session, error) {
+	site, err := filepath.Abs(site)
+	if err != nil {
+		return nil, err
+	}
+	site, err = filepath.EvalSymlinks(site)
+	if err != nil {
+		return nil, err
+	}
+	directory, err := os.MkdirTemp("", sessionPattern)
+	if err != nil {
+		return nil, fmt.Errorf("create preview session: %w", err)
+	}
+	return &Session{directory: directory, site: site}, nil
+}
 
 // Site reports the canonical source whose writer lock protects this session.
 func (session *Session) Site() string { return session.site }
@@ -19,9 +42,6 @@ func (session *Session) Directory() string { return session.directory }
 
 // Attempt holds the shared site writer lock while generating into this session only.
 func (session *Session) Attempt(ctx context.Context, generate func(*Writer) error) (token string, attemptErr error) {
-	if session.lease == nil {
-		return "", fmt.Errorf("preview session is closed")
-	}
 	lock, err := acquireSiteLock(ctx, session.site)
 	if err != nil {
 		token, verifyErr := session.Verify()
@@ -84,104 +104,48 @@ func (session *Session) Verify() (token string, verifyErr error) {
 	return writer.verifiedToken()
 }
 
-// Close removes only verified session output and releases the lifetime lock.
-func (session *Session) Close() (closeErr error) {
-	if session.lease == nil {
+// Close removes the session target unless it holds output that no longer verifies.
+func (session *Session) Close() error {
+	if _, err := os.Lstat(session.directory); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	defer func() {
-		closeErr = errors.Join(closeErr, session.lease.Close())
-		session.lease = nil
-	}()
-	lock, err := acquireSiteLock(context.Background(), session.site)
-	if err != nil {
-		return fmt.Errorf("preview cleanup blocked; preserved %s: %w", session.directory, err)
-	}
-	defer func() { closeErr = errors.Join(closeErr, lock.Close()) }()
-	return session.remove()
-}
-
-func (session *Session) remove() (removeErr error) {
-	root, err := session.openRoot()
-	if err != nil {
-		return err
-	}
-	defer func() { removeErr = errors.Join(removeErr, root.Close()) }()
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if !slices.Contains([]string{sessionRecord, sessionLock, stateDirectory, "public"}, entry.Name()) {
-			return fmt.Errorf("preserved %s: unrecognized file %s", session.directory, entry.Name())
+	if _, verifyErr := session.Verify(); verifyErr != nil {
+		published, err := session.published()
+		if err != nil || published {
+			return fmt.Errorf("preserved preview output %s for inspection: %w", session.directory, errors.Join(verifyErr, err))
 		}
 	}
-	writer := newWriter(root)
-	if _, err := root.Lstat(stateDirectory); err == nil {
-		if err := ensurePrivate(root, stateDirectory); err != nil {
-			return err
-		}
-		if err := writer.prepare(); err != nil {
-			return fmt.Errorf("preserved ambiguous preview %s: %w", session.directory, err)
-		}
-		if _, err := root.Lstat("public"); err == nil {
-			if _, err := writer.verifiedToken(); err != nil {
-				return err
-			}
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return err
-		} else if writer.state.Current != "" {
-			return fmt.Errorf("preserved %s: previously owned output is missing", session.directory)
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	} else if _, err := root.Lstat("public"); !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("preserved unowned preview output %s", session.directory)
-	}
-	parent, err := os.OpenRoot(filepath.Dir(session.directory))
-	if err != nil {
-		return err
-	}
-	defer func() { removeErr = errors.Join(removeErr, parent.Close()) }()
-	if err := parent.RemoveAll(filepath.Base(session.directory)); err != nil {
+	if err := os.RemoveAll(session.directory); err != nil {
 		return fmt.Errorf("cleanup preview %s: %w", session.directory, err)
 	}
 	return nil
 }
 
-func (session *Session) openRoot() (_ *os.Root, openErr error) {
+// published reports whether any output or recovery state was ever recorded.
+func (session *Session) published() (published bool, publishedErr error) {
+	root, err := session.openRoot()
+	if err != nil {
+		return false, err
+	}
+	defer func() { publishedErr = errors.Join(publishedErr, root.Close()) }()
+	if _, err := root.Lstat("public"); !errors.Is(err, fs.ErrNotExist) {
+		return true, err
+	}
+	if _, err := root.Lstat(stateDirectory); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	writer := newWriter(root)
+	if err := writer.loadState(); err != nil {
+		return true, err
+	}
+	return writer.state.Current != "" || writer.state.Pending != nil, nil
+}
+
+func (session *Session) openRoot() (*os.Root, error) {
 	info, err := os.Lstat(session.directory)
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("preview target must remain a private real directory: %w", errors.Join(err, fs.ErrInvalid))
+		return nil, fmt.Errorf("preview target %s must remain a private real directory: %w",
+			session.directory, errors.Join(err, fs.ErrInvalid))
 	}
-	root, err := os.OpenRoot(session.directory)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if openErr != nil {
-			openErr = errors.Join(openErr, root.Close())
-		}
-	}()
-	writer := newWriter(root)
-	data, err := writer.readRegular(sessionRecord)
-	if err != nil {
-		return nil, err
-	}
-	var identity sessionIdentity
-	if err := json.Unmarshal(data, &identity); err != nil || !identity.matches(session.site, session.token) {
-		return nil, fmt.Errorf("preview session identity changed; preserved %s", session.directory)
-	}
-	if session.lease == nil {
-		return nil, fmt.Errorf("preview session is closed")
-	}
-	leaseInfo, err := session.lease.Stat()
-	if err != nil {
-		return nil, err
-	}
-	info, err = root.Lstat(sessionLock)
-	if err != nil || !info.Mode().IsRegular() || !os.SameFile(info, leaseInfo) {
-		return nil, fmt.Errorf("preview lifetime lock changed; preserved %s", session.directory)
-	}
-	return root, nil
+	return os.OpenRoot(session.directory)
 }

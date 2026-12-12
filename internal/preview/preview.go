@@ -87,14 +87,11 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 		}
 	}()
 
-	session, warnings, err := output.NewSession(ctx, site)
-	runtime.session = session
-	if reportErr := reportWarnings(options.Errors, warnings); reportErr != nil {
-		return nil, errors.Join(err, reportErr)
-	}
+	session, err := output.NewSession(site)
 	if err != nil {
 		return nil, err
 	}
+	runtime.session = session
 
 	runtime.watcher, err = newSourceWatcher(site)
 	if err != nil {
@@ -136,7 +133,9 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 	} else {
 		runtime.mode += ", snippets excluded"
 	}
-	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n", runtime.address, runtime.pages.prefix, runtime.mode); err != nil {
+	if _, err := fmt.Fprintf(options.Output, "Preview %s%s (%s). Refresh manually; Ctrl-C to stop.\n"+
+		"Temporary output: %s (removed on stop)\n",
+		runtime.address, runtime.pages.prefix, runtime.mode, session.Directory()); err != nil {
 		return nil, err
 	}
 	runtime.rebuilder = &rebuilder{

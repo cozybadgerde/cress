@@ -61,12 +61,17 @@ The first build at startup must succeed, or preview doesn't start.
 
 ### Stopping
 
-Ctrl-C or SIGTERM stops the server and removes its temporary output. On
-startup, Cress cleans up leftovers from earlier previews of the same site that
-are no longer running. It leaves running sessions and anything it doesn't
-recognize alone. Unclear leftovers are kept and reported. Don't delete
-session locks to force cleanup. The operating system may clear temporary
-files on its own.
+Ctrl-C or SIGTERM stops the server and removes its temporary output. Preview
+prints the folder at startup, for example:
+
+```text
+Temporary output: /tmp/cress-preview-1234567890 (removed on stop)
+```
+
+If preview can't confirm its output when it stops, it keeps the folder and
+names it so you can inspect it. If preview crashes or is killed, its folder
+stays behind. Delete it once that preview is no longer running. The operating
+system also clears temporary files on its own.
 
 ## Output protection
 

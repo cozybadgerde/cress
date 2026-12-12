@@ -180,7 +180,7 @@ custom = ["static/css/overrides.css"]
 	}
 	checkOutput(filepath.Join(site, "public"))
 
-	session, _, err := output.NewSession(context.Background(), site)
+	session, err := output.NewSession(site)
 	if err != nil {
 		t.Fatal(err)
 	}

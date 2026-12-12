@@ -377,10 +377,10 @@ preview startup fail immediately if another writer holds ownership.
 Report rebuild outcomes in the terminal. Browser refresh is manual, and
 preview serves the same pages a build produces.
 
-Store preview output in private temporary session directories. Clean up
-finished or verifiably inactive sessions without deleting active sessions,
-unrelated files, or ambiguous recovery evidence. Cleanup failures must be
-visible.
+Store preview output in private temporary session directories. Remove a
+session's directory when it stops, and keep output that no longer verifies.
+Show the directory so maintainers can remove leftovers after a crash.
+Cleanup failures must be visible.
 
 Build and preview-startup errors have an unsuccessful exit status suitable
 for CI. Established previews report rebuild failures without presenting

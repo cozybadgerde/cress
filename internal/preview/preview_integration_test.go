@@ -382,7 +382,6 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nVerified")
 	stdout, stderr := newTerminal(), newTerminal()
 	var directory string
-	var marker []byte
 	count := 0
 	build := func(ctx context.Context, request generator.PreviewRequest) (generator.Result, error) {
 		count++
@@ -395,7 +394,6 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 		result, err := generator.BuildPreview(ctx, request)
 		if count == 1 {
 			directory = request.Session.Directory()
-			marker, err = os.ReadFile(filepath.Join(directory, "public/.cress-output.json"))
 		}
 		return result, err
 	}
@@ -420,18 +418,7 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(directory, "public/index.html")); err != nil {
 		t.Fatalf("recovery evidence deleted: %v", err)
 	}
-	// Restore only the exact ownership evidence saved by this test before reclamation.
-	if err := os.WriteFile(filepath.Join(directory, "public/.cress-output.json"), marker, 0o644); err != nil {
+	if err := os.RemoveAll(directory); err != nil {
 		t.Fatal(err)
-	}
-	session, _, err := output.NewSession(context.Background(), site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := session.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(directory); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("verified inactive preview not reclaimed: %v", err)
 	}
 }

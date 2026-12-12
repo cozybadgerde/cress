@@ -2,6 +2,9 @@
 
 Status: accepted.
 
+Amended on 2026-12-12: preview retention changed from reclaiming verified
+orphans to manual cleanup after interrupted previews.
+
 Date: 2026-10-16.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
@@ -157,17 +160,18 @@ the same session. Publication, recovery, and writer-contention failures
 must remain explicit and must not bypass output protection.
 Watcher configuration and event scheduling are implementation choices.
 
-Chosen retention option: "Clean temporary output on shutdown and safely
-reclaim verified orphans", because previews should not become a persistent
-cache or be deleted on guessed liveness.
+Chosen retention option: "Require manual cleanup after interrupted
+previews", because reclaiming orphans needed a session registry, identity
+records, and lifetime locks only to clean up after crashes. Operating
+systems already clear temporary storage.
 
-Protect preview state with appropriate access restrictions. Clean the
-session's output on orderly shutdown and reclaim verified inactive
-sessions after interruption. Preserve active sessions, unrelated files,
-and ambiguous recovery evidence.
+Create each session in a fresh private temporary directory and show its path
+at startup. Remove it on orderly shutdown. Keep it when it holds output that
+no longer verifies, and report its path. Cress never deletes another
+session's directory.
 
-Report cleanup failures. Concrete session identity, ownership checks,
-state layouts, and cleanup procedures are implementation choices.
+Report cleanup failures. Concrete directory names, ownership checks, and
+state layouts are implementation choices.
 
 ### Consequences
 
@@ -179,7 +183,8 @@ state layouts, and cleanup procedures are implementation choices.
 - Bad, because staging and recovery need additional storage and state.
 - Bad, because manual additions to generated output are discarded.
 - Bad, because readers may observe a publication interruption.
-- Bad, because interrupted previews can retain files until safe cleanup.
+- Bad, because interrupted previews leave files until the maintainer or the
+  operating system removes them.
 
 ## Confirmation
 

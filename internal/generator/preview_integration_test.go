@@ -24,7 +24,7 @@ func TestPreviewDraftIsolation(t *testing.T) {
 		"public/keep":                      "unrecognized deployable output",
 	})
 	for _, drafts := range []bool{false, true} {
-		session, _, err := output.NewSession(context.Background(), site)
+		session, err := output.NewSession(site)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestPreviewPublishesConfiguredBrandFonts(t *testing.T) {
 		"static/fonts/body.woff2": "body font bytes",
 		"public/keep":             "deployable output",
 	})
-	session, _, err := output.NewSession(context.Background(), site)
+	session, err := output.NewSession(site)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestPreviewPublishesConfiguredStylesheets(t *testing.T) {
 		"static/css/overrides.css": "body { color: purple; }\n",
 		"public/keep":              "deployable output",
 	})
-	session, _, err := output.NewSession(context.Background(), site)
+	session, err := output.NewSession(site)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestIncludedDraftRequiresTitle(t *testing.T) {
 	if _, err := generator.Build(context.Background(), site); err != nil {
 		t.Fatal(err)
 	}
-	session, _, err := output.NewSession(context.Background(), site)
+	session, err := output.NewSession(site)
 	if err != nil {
 		t.Fatal(err)
 	}

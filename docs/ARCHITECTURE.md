@@ -167,21 +167,19 @@ Preview reuses the full build flow for every rebuild.
   failures do not retry.
 - If no verified output remains, the session stops serving and exits
   unsuccessfully with recovery guidance.
-- Orderly shutdown removes the session's output. Later sessions reclaim
-  only verifiably inactive sessions.
+- Orderly shutdown removes the session's output. Output that no longer
+  verifies is kept for inspection. Interrupted sessions leave their
+  directory for manual or operating-system cleanup.
 
 See [ADR 0010](adr/0010-staged-output-and-ownership.md) and
 [the maintainer workflow](PRD.md#maintainer-workflow).
 
 ### Preview implementation
 
-`internal/output.Session` creates owner-only targets in a private registry
-under OS temporary storage. The registry name includes the user ID and a
-hash of the canonical site path. Each randomly named session carries a
-site-bound identity record and an OS advisory lifetime lock. Registry
-changes and reclamation happen under the shared site writer lock. Only
-recognized, inactive sessions with verified output/recovery state are
-removed; unknown or ambiguous evidence is preserved and reported.
+`internal/output.Session` creates one owner-only directory per session in
+OS temporary storage with a random name. Preview prints its path at startup.
+`Close` removes it when its output verifies or nothing was published, and
+otherwise keeps it and reports the path.
 
 A preview build takes the same site writer lock as a normal build, but
 opens only its session's output state, not deployable recovery state.
