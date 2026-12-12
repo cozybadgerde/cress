@@ -132,119 +132,168 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	if err := recoverInstall(root); err != nil {
 		return err
 	}
-	stage, err := uniqueInstallPath(root, installStagePath)
-	if err != nil {
-		return fmt.Errorf("reserve theme installation directory: %w", err)
-	}
-	if err := root.Mkdir(stage, themeDirectoryMode); err != nil {
-		return fmt.Errorf("create theme staging directory: %w", err)
-	}
-	defer func() {
-		if stage == "" {
-			return
-		}
-		if removeErr := root.RemoveAll(stage); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
-			installErr = errors.Join(installErr, fmt.Errorf("remove theme installation staging directory: %w", removeErr))
-		}
-	}()
-	if err := (themeStage{root: root, path: stage, files: prepared.files}).write(ctx); err != nil {
+	installation := themeInstallation{root: root, name: prepared.name}
+	defer func() { installErr = errors.Join(installErr, installation.cleanupStage()) }()
+	if err := installation.stageFiles(ctx, prepared.files); err != nil {
 		return err
 	}
-
-	destination := path.Join("themes", prepared.name)
-	existing, err := inspectInstallIdentity(root, destination)
+	existing, err := installation.confirm(site, options.Confirm)
 	if err != nil {
 		return err
-	}
-	hasExisting := existing != (installIdentity{})
-	if options.Confirm == nil {
-		return fmt.Errorf("theme installation requires interactive confirmation")
-	}
-	confirmed, err := options.Confirm(filepath.Join(site, filepath.FromSlash(destination)), hasExisting)
-	if err != nil {
-		return err
-	}
-	if !confirmed {
-		return fmt.Errorf("theme installation cancelled")
-	}
-	current, err := inspectInstallIdentity(root, destination)
-	if err != nil {
-		return err
-	}
-	if current != existing {
-		return fmt.Errorf("theme destination changed during confirmation; refusing installation")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if existing == (installIdentity{}) {
+		return installation.publishNew()
+	}
+	return installation.replace(existing)
+}
 
-	if !hasExisting {
-		if _, err := root.Lstat(destination); err == nil {
-			return fmt.Errorf("theme %s appeared during installation; refusing to overwrite it", prepared.name)
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("inspect theme destination %s: %w", prepared.name, err)
-		}
-		if err := renameInstallDirectory(root, stage, destination); err != nil {
-			return fmt.Errorf("install theme %s: %w", prepared.name, err)
-		}
-		stage = ""
+type themeInstallation struct {
+	root  *os.Root
+	name  string
+	stage string
+}
+
+func (installation *themeInstallation) stageFiles(ctx context.Context, files map[string][]byte) error {
+	stage, err := uniqueInstallPath(installation.root, installStagePath)
+	if err != nil {
+		return fmt.Errorf("reserve theme installation directory: %w", err)
+	}
+	if err := installation.root.Mkdir(stage, themeDirectoryMode); err != nil {
+		return fmt.Errorf("create theme staging directory: %w", err)
+	}
+	installation.stage = stage
+	return (themeStage{root: installation.root, path: stage, files: files}).write(ctx)
+}
+
+func (installation *themeInstallation) cleanupStage() error {
+	if installation.stage == "" {
 		return nil
 	}
-
-	backup, err := uniqueInstallPath(root, installBackupPath)
-	if err != nil {
-		return fmt.Errorf("reserve previous theme backup: %w", err)
+	if err := installation.root.RemoveAll(installation.stage); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove theme installation staging directory: %w", err)
 	}
-	replacement, err := inspectInstallIdentity(root, stage)
+	return nil
+}
+
+func (installation *themeInstallation) confirm(site string, confirm func(string, bool) (bool, error)) (installIdentity, error) {
+	destination := path.Join("themes", installation.name)
+	existing, err := inspectInstallIdentity(installation.root, destination)
+	if err != nil {
+		return installIdentity{}, err
+	}
+	hasExisting := existing != (installIdentity{})
+	if confirm == nil {
+		return installIdentity{}, fmt.Errorf("theme installation requires interactive confirmation")
+	}
+	confirmed, err := confirm(filepath.Join(site, filepath.FromSlash(destination)), hasExisting)
+	if err != nil {
+		return installIdentity{}, err
+	}
+	if !confirmed {
+		return installIdentity{}, fmt.Errorf("theme installation cancelled")
+	}
+	current, err := inspectInstallIdentity(installation.root, destination)
+	if err != nil {
+		return installIdentity{}, err
+	}
+	if current != existing {
+		return installIdentity{}, fmt.Errorf("theme destination changed during confirmation; refusing installation")
+	}
+	return existing, nil
+}
+
+func (installation *themeInstallation) publishNew() error {
+	destination := path.Join("themes", installation.name)
+	if _, err := installation.root.Lstat(destination); err == nil {
+		return fmt.Errorf("theme %s appeared during installation; refusing to overwrite it", installation.name)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("inspect theme destination %s: %w", installation.name, err)
+	}
+	if err := renameInstallDirectory(installation.root, installation.stage, destination); err != nil {
+		return fmt.Errorf("install theme %s: %w", installation.name, err)
+	}
+	installation.stage = ""
+	return nil
+}
+
+func (installation *themeInstallation) replace(previous installIdentity) error {
+	record, data, err := installation.beginReplacement(previous)
 	if err != nil {
 		return err
 	}
+	return installation.publishReplacement(record, data)
+}
+
+func (installation *themeInstallation) beginReplacement(previous installIdentity) (installRecord, []byte, error) {
+	backup, err := uniqueInstallPath(installation.root, installBackupPath)
+	if err != nil {
+		return installRecord{}, nil, fmt.Errorf("reserve previous theme backup: %w", err)
+	}
+	replacement, err := inspectInstallIdentity(installation.root, installation.stage)
+	if err != nil {
+		return installRecord{}, nil, err
+	}
 	record := installRecord{
-		Version: installRecordVersion, Name: prepared.name, Stage: stage, Backup: backup,
-		Previous: existing, Replacement: replacement,
+		Version: installRecordVersion, Name: installation.name, Stage: installation.stage, Backup: backup,
+		Previous: previous, Replacement: replacement,
 	}
 	data, err := json.Marshal(record)
 	if err != nil {
-		return fmt.Errorf("encode theme transaction: %w", err)
+		return installRecord{}, nil, fmt.Errorf("encode theme transaction: %w", err)
 	}
-	file, err := root.OpenFile(installRecordPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	file, err := installation.root.OpenFile(installRecordPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return installGuidance(fmt.Errorf("create theme transaction: %w", err))
+		return installRecord{}, nil, installGuidance(fmt.Errorf("create theme transaction: %w", err))
 	}
 	// Once the record exists, recovery owns the stage even if writing fails.
-	stage = ""
+	installation.stage = ""
 	_, writeErr := file.Write(data)
 	syncErr := file.Sync()
 	if err := errors.Join(writeErr, syncErr, file.Close()); err != nil {
-		return installGuidance(fmt.Errorf("write theme transaction: %w", err))
+		return installRecord{}, nil, installGuidance(fmt.Errorf("write theme transaction: %w", err))
 	}
-	current, err = inspectInstallIdentity(root, destination)
-	if err != nil || current != existing {
+	return record, data, nil
+}
+
+func (installation *themeInstallation) publishReplacement(record installRecord, data []byte) error {
+	destination := path.Join("themes", record.Name)
+	current, err := inspectInstallIdentity(installation.root, destination)
+	if err != nil || current != record.Previous {
 		return installGuidance(errors.Join(fmt.Errorf("theme destination changed before replacement"), err))
 	}
-	if err := renameInstallDirectory(root, destination, backup); err != nil {
-		return errors.Join(fmt.Errorf("move previous theme %s aside: %w", prepared.name, err), recoverInstall(root))
+	if err := renameInstallDirectory(installation.root, destination, record.Backup); err != nil {
+		return errors.Join(fmt.Errorf("move previous theme %s aside: %w", installation.name, err), recoverInstall(installation.root))
 	}
-	if err := renameInstallDirectory(root, record.Stage, destination); err != nil {
-		return errors.Join(fmt.Errorf("install replacement theme %s: %w", prepared.name, err), recoverInstall(root))
+	if err := renameInstallDirectory(installation.root, record.Stage, destination); err != nil {
+		return errors.Join(fmt.Errorf("install replacement theme %s: %w", installation.name, err), recoverInstall(installation.root))
 	}
-	verifiedBackup, err := inspectInstallIdentity(root, backup)
-	if err != nil || verifiedBackup != existing {
-		return installGuidance(errors.Join(fmt.Errorf("previous theme backup changed"), err))
+	if err := installation.verifyReplacement(record); err != nil {
+		return err
 	}
-	current, err = inspectInstallIdentity(root, destination)
-	if err != nil || current != replacement {
-		return installGuidance(errors.Join(fmt.Errorf("replacement theme changed before commit"), err))
-	}
-	remainingStage, err := inspectInstallIdentity(root, record.Stage)
-	if err != nil || remainingStage != (installIdentity{}) {
-		return installGuidance(errors.Join(fmt.Errorf("theme stage changed before commit"), err))
-	}
-	if err := commitInstall(root, record, data); err != nil {
+	if err := commitInstall(installation.root, record, data); err != nil {
 		return installGuidance(err)
 	}
-	if err := recoverInstall(root); err != nil {
-		return fmt.Errorf("theme %s installed, but previous theme cleanup failed: %w", prepared.name, err)
+	if err := recoverInstall(installation.root); err != nil {
+		return fmt.Errorf("theme %s installed, but previous theme cleanup failed: %w", installation.name, err)
+	}
+	return nil
+}
+
+func (installation *themeInstallation) verifyReplacement(record installRecord) error {
+	verifiedBackup, err := inspectInstallIdentity(installation.root, record.Backup)
+	if err != nil || verifiedBackup != record.Previous {
+		return installGuidance(errors.Join(fmt.Errorf("previous theme backup changed"), err))
+	}
+	current, err := inspectInstallIdentity(installation.root, path.Join("themes", record.Name))
+	if err != nil || current != record.Replacement {
+		return installGuidance(errors.Join(fmt.Errorf("replacement theme changed before commit"), err))
+	}
+	remainingStage, err := inspectInstallIdentity(installation.root, record.Stage)
+	if err != nil || remainingStage != (installIdentity{}) {
+		return installGuidance(errors.Join(fmt.Errorf("theme stage changed before commit"), err))
 	}
 	return nil
 }

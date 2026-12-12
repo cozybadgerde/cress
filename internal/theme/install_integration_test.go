@@ -265,6 +265,105 @@ func TestInstallRefusesSiteLockContention_integration(t *testing.T) {
 	}
 }
 
+func TestInstallCleansStageAndReleasesLockOnConfirmationFailure_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	promptErr := errors.New("confirmation failed")
+	for _, failure := range []string{"declined", "prompt error", "cancelled context"} {
+		t.Run(failure, func(t *testing.T) {
+			site := t.TempDir()
+			prepared := prepareValidTheme(t, site)
+			old := filepath.Join(site, "themes", "demo", "keep")
+			if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(old, []byte("previous"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			err := Install(ctx, prepared, InstallOptions{
+				Site: site,
+				Confirm: func(_ string, existing bool) (bool, error) {
+					if !existing {
+						t.Error("existing theme not reported")
+					}
+					lock, lockErr := output.AcquireSiteLock(context.Background(), site)
+					if lock != nil {
+						lockErr = errors.Join(lockErr, lock.Close())
+					}
+					if !errors.Is(lockErr, output.ErrBusy) {
+						t.Errorf("confirmation did not hold site lock: %v", lockErr)
+					}
+					switch failure {
+					case "declined":
+						return false, nil
+					case "prompt error":
+						return false, promptErr
+					default:
+						cancel()
+						return true, nil
+					}
+				},
+			})
+			if err == nil || failure == "prompt error" && !errors.Is(err, promptErr) ||
+				failure == "cancelled context" && !errors.Is(err, context.Canceled) {
+				t.Fatalf("confirmation failure returned %v", err)
+			}
+			if data, err := os.ReadFile(old); err != nil || string(data) != "previous" {
+				t.Fatalf("previous theme changed: %q, %v", data, err)
+			}
+			entries, err := os.ReadDir(filepath.Join(site, "themes"))
+			if err != nil || len(entries) != 1 || entries[0].Name() != "demo" {
+				t.Fatalf("staging or transaction evidence left after confirmation failure: %v, %v", entries, err)
+			}
+			lock, err := output.AcquireSiteLock(context.Background(), site)
+			if err != nil {
+				t.Fatalf("site lock was not released: %v", err)
+			}
+			if err := lock.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestInstallPreservesUnexpectedRecordBeforeReplacement_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	prepared := prepareValidTheme(t, site)
+	old := filepath.Join(site, "themes", "demo", "keep")
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("previous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(site, installRecordPath)
+	err := Install(context.Background(), prepared, InstallOptions{
+		Site: site,
+		Confirm: func(string, bool) (bool, error) {
+			return true, os.WriteFile(record, []byte("unexpected"), 0o600)
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("unexpected record accepted: %v", err)
+	}
+	if data, err := os.ReadFile(old); err != nil || string(data) != "previous" {
+		t.Fatalf("previous theme changed: %q, %v", data, err)
+	}
+	if data, err := os.ReadFile(record); err != nil || string(data) != "unexpected" {
+		t.Fatalf("unexpected record changed: %q, %v", data, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(site, "themes"))
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("unowned stage or backup left behind: %v, %v", entries, err)
+	}
+}
+
 func TestInitRefusesSiteLockContention_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
