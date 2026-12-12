@@ -247,6 +247,156 @@ func TestInstallRefusesSiteLockContention_integration(t *testing.T) {
 	}
 }
 
+func TestInitRefusesSiteLockContention_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site, record := interruptedThemeInstall(t, "backup")
+	lock, err := output.AcquireSiteLock(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := lock.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	alias := filepath.Join(t.TempDir(), "site-alias")
+	if err := os.Symlink(site, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, requestedSite := range []string{site, alias} {
+		if err := Init(context.Background(), requestedSite, "demo"); !errors.Is(err, output.ErrBusy) {
+			t.Errorf("init at %s with held lock returned %v", requestedSite, err)
+		}
+	}
+	for _, name := range []string{record.Backup, record.Stage, installRecordPath} {
+		if _, err := os.Lstat(filepath.Join(site, name)); err != nil {
+			t.Errorf("init changed recovery evidence %s: %v", name, err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(site, "themes", "demo")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("init created or restored destination while locked: %v", err)
+	}
+}
+
+func TestInitRecoversInterruptedInstall_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, test := range []struct {
+		phase string
+		name  string
+	}{
+		{phase: "backup", name: "demo"},
+		{phase: "published", name: "demo"},
+		{phase: "backup", name: "other"},
+	} {
+		t.Run(test.phase+"/"+test.name, func(t *testing.T) {
+			site, record := interruptedThemeInstall(t, test.phase)
+			err := Init(context.Background(), site, test.name)
+			if test.name == "demo" {
+				if err == nil || !strings.Contains(err.Error(), "existing targets are never overwritten") {
+					t.Fatalf("init over recovered theme returned %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "user.txt")); err != nil || string(data) != "previous" {
+				t.Fatalf("previous theme = %q, %v", data, err)
+			}
+			if test.name == "other" {
+				if _, err := os.Stat(filepath.Join(site, "themes", "other", "theme.json")); err != nil {
+					t.Fatalf("new theme was not initialized: %v", err)
+				}
+			}
+			for _, name := range []string{record.Stage, record.Backup, installRecordPath} {
+				if _, err := os.Lstat(filepath.Join(site, name)); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("recovery left %s: %v", name, err)
+				}
+			}
+			lock, err := output.AcquireSiteLock(context.Background(), site)
+			if err != nil {
+				t.Fatalf("init did not release site lock: %v", err)
+			}
+			if err := lock.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestInitPreservesAmbiguousInstallRecovery_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site, record := interruptedThemeInstall(t, "backup")
+	backupFile := filepath.Join(site, record.Backup, "user.txt")
+	if err := os.WriteFile(backupFile, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Init(context.Background(), site, "other"); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("init with changed backup returned %v", err)
+	}
+	if data, err := os.ReadFile(backupFile); err != nil || string(data) != "changed" {
+		t.Fatalf("changed backup = %q, %v", data, err)
+	}
+	for _, name := range []string{record.Stage, installRecordPath} {
+		if _, err := os.Lstat(filepath.Join(site, name)); err != nil {
+			t.Errorf("init changed recovery evidence %s: %v", name, err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(site, "themes", "other")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("init created a theme despite ambiguous recovery: %v", err)
+	}
+}
+
+type cancelDuringThemeInit struct {
+	context.Context
+	cancel  context.CancelFunc
+	site    string
+	lockErr error
+}
+
+func (ctx *cancelDuringThemeInit) Err() error {
+	if _, err := os.Lstat(filepath.Join(ctx.site, "themes", "demo")); err == nil && ctx.Context.Err() == nil {
+		lock, lockErr := output.AcquireSiteLock(context.Background(), ctx.site)
+		ctx.lockErr = lockErr
+		if lock != nil {
+			ctx.lockErr = errors.Join(ctx.lockErr, lock.Close())
+		}
+		ctx.cancel()
+	}
+	return ctx.Context.Err()
+}
+
+func TestInitHoldsAndReleasesLockOnFailure_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	parent, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ctx := &cancelDuringThemeInit{Context: parent, cancel: cancel, site: site}
+	err := Init(ctx, site, "demo")
+	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "initialization incomplete") {
+		t.Fatalf("cancelled initialization returned %v", err)
+	}
+	if !errors.Is(ctx.lockErr, output.ErrBusy) {
+		t.Fatalf("site lock during initialization = %v", ctx.lockErr)
+	}
+	if _, err := os.Stat(filepath.Join(site, "themes", "demo")); err != nil {
+		t.Fatalf("incomplete theme was not preserved: %v", err)
+	}
+	lock, err := output.AcquireSiteLock(context.Background(), site)
+	if err != nil {
+		t.Fatalf("failed initialization did not release site lock: %v", err)
+	}
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInstallRenameDoesNotReplaceEmptyDirectory_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

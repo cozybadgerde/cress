@@ -63,11 +63,12 @@ local theme with the same name already exists, installation replaces its
 entire directory. Installation does not change the selected theme. A local
 theme can override a built-in theme with the same name.
 
-Installation shares the site writer lock with builds and preview attempts.
-It records a replacement before moving the old directory. The next build,
-preview attempt, or installation restores the previous theme when the
-recorded directories and their contents can be verified. Ambiguous evidence
-is preserved for inspection.
+Installation shares the site writer lock with builds, preview attempts, and
+theme initialization. It records a replacement before moving the old
+directory. The next build, preview attempt, theme initialization, or
+installation restores the previous theme when the recorded directories and
+their contents can be verified. Ambiguous evidence is preserved for
+inspection.
 
 Only the explicit install command may fetch a theme archive. Generation and
 preview use local inputs and remain offline. The collection owns its

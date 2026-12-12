@@ -9,8 +9,11 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/cozybadgerde/cress/internal/output"
 )
 
 const directoryMode = 0o755
@@ -26,12 +29,28 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	site, err := filepath.Abs(site)
+	if err != nil {
+		return fmt.Errorf("resolve theme initialization site: %w", err)
+	}
+	site, err = filepath.EvalSymlinks(site)
+	if err != nil {
+		return fmt.Errorf("resolve theme initialization site: %w", err)
+	}
+	lock, err := output.AcquireSiteLock(ctx, site)
+	if err != nil {
+		return err
+	}
+	defer func() { initErr = errors.Join(initErr, lock.Close()) }()
 	root, err := os.OpenRoot(site)
 	if err != nil {
 		return fmt.Errorf("open theme initialization site: %w", err)
 	}
 	defer func() { initErr = errors.Join(initErr, root.Close()) }()
 	if err := ensureThemeDirectory(root, "themes"); err != nil {
+		return err
+	}
+	if err := recoverInstall(root); err != nil {
 		return err
 	}
 	destination := path.Join("themes", name)

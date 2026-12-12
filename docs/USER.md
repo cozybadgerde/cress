@@ -364,10 +364,12 @@ in `cress.toml` to use it.
 Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
 content.
 
-Builds, previews, and installations share a site lock. If replacement is
-interrupted, the next attempt restores the previous theme when Cress can
-verify the transaction. If recovery is ambiguous, Cress preserves the files
-and reports where to inspect them. Do not delete the recovery evidence until
+Builds, preview attempts, theme initialization, and installations share a site
+lock. Theme initialization and installation fail if another writer holds it;
+retry after that operation finishes. If replacement is interrupted, the next
+of these operations restores the previous theme when Cress can verify the
+transaction. If recovery is ambiguous, Cress preserves the files and reports
+where to inspect them. Do not delete the recovery evidence until
 you have identified and saved the theme you want to keep. Once the chosen
 theme is in `themes/<name>/` and any other data is safely copied, move the
 reported transaction record out of `themes/` and retry.
