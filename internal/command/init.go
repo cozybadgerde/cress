@@ -2,6 +2,7 @@ package command
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"github.com/cozybadgerde/cress/internal/scaffold"
 	"github.com/cozybadgerde/cress/internal/theme"
 )
+
+var errInitCanceled = errors.New("site initialization canceled; no files were created")
 
 func promptSiteOptions(input io.Reader, output io.Writer, command *cli.Command, options *scaffold.Options) error {
 	host := ""
@@ -33,6 +36,10 @@ func promptSiteOptions(input io.Reader, output io.Writer, command *cli.Command, 
 			return fmt.Errorf("write %s prompt: %w", prompt.flag, err)
 		}
 		answer, err := reader.ReadString('\n')
+		if errors.Is(err, io.EOF) {
+			_, writeErr := fmt.Fprintln(output)
+			return errors.Join(errInitCanceled, writeErr)
+		}
 		if err != nil {
 			return fmt.Errorf("read %s prompt: %w", prompt.flag, err)
 		}

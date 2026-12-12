@@ -359,6 +359,7 @@ func TestInitialBuildFailureCleansPreviewSession_integration(t *testing.T) {
 		t.Skip("skipping filesystem integration test")
 	}
 	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\n")
 	options := Options{Directory: site, Version: "dev", Port: 0, Output: io.Discard, Errors: io.Discard}
 	var directory string
 	build := func(_ context.Context, request generator.PreviewRequest) (generator.Result, error) {

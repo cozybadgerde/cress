@@ -17,7 +17,7 @@ func configureCompletion(command *cli.Command) {
 	command.Description = "Print a shell completion script to standard output."
 	command.Action = func(_ context.Context, command *cli.Command) error {
 		if command.Args().Present() {
-			return fmt.Errorf("unsupported shell %q: choose bash, zsh, or fish", command.Args().First())
+			return usageError(command, fmt.Sprintf("unsupported shell %q: choose bash, zsh, or fish", command.Args().First()))
 		}
 		return cli.ShowSubcommandHelp(command)
 	}

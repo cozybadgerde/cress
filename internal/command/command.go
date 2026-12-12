@@ -36,7 +36,7 @@ func NewCommand(deps Deps) *cli.Command {
 		deps.Input = os.Stdin
 	}
 	defaults := scaffold.DefaultOptions()
-	return &cli.Command{
+	root := &cli.Command{
 		Name:                            "cress",
 		Usage:                           "Generate small static sites offline",
 		Version:                         deps.Version,
@@ -107,18 +107,20 @@ func NewCommand(deps Deps) *cli.Command {
 			},
 		},
 	}
+	setUsageErrorHandler(root)
+	return root
 }
 
 func showScopeHelp(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 0 {
-		return fmt.Errorf("unknown command %q for %s", command.Args().First(), command.FullName())
+		return unknownCommand(command, command.Args().First())
 	}
 	return cli.ShowSubcommandHelp(command)
 }
 
 func initSite(ctx context.Context, command *cli.Command, input io.Reader) error {
 	if command.Args().Len() > 1 {
-		return fmt.Errorf("site init accepts at most one directory")
+		return usageError(command, "site init accepts at most one directory")
 	}
 	directory := "."
 	if command.Args().Present() {
@@ -164,7 +166,7 @@ func initSite(ctx context.Context, command *cli.Command, input io.Reader) error 
 
 func previewSite(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() > 1 {
-		return fmt.Errorf("site preview accepts at most one directory")
+		return usageError(command, "site preview accepts at most one directory")
 	}
 	directory := "."
 	if command.Args().Present() {
@@ -181,7 +183,7 @@ func previewSite(ctx context.Context, command *cli.Command) error {
 
 func initTheme(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() < 1 || command.Args().Len() > 2 {
-		return fmt.Errorf("theme init requires a name and accepts an optional site directory")
+		return usageError(command, "theme init requires a name and accepts an optional site directory")
 	}
 	directory := "."
 	if command.Args().Len() == 2 {
@@ -205,7 +207,7 @@ func initTheme(ctx context.Context, command *cli.Command) error {
 
 func buildSite(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() > 1 {
-		return fmt.Errorf("site build accepts at most one directory")
+		return usageError(command, "site build accepts at most one directory")
 	}
 	directory := "."
 	if command.Args().Present() {

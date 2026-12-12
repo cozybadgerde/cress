@@ -282,6 +282,38 @@ func TestBuildErrorsDoNotCreateOutput(t *testing.T) {
 	}
 }
 
+func TestBuildRejectsNonSites(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	parent := t.TempDir()
+	if err := os.WriteFile(filepath.Join(parent, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(parent, "empty"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, directory, want string
+	}{
+		{"missing directory", "missing", `site directory "missing" does not exist`},
+		{"file", "file", `"file" is not a directory`},
+		{"no content folder", "empty", `"empty" is not a Cress site (no content/ folder)`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(parent)
+			_, err := generator.Build(context.Background(), tc.directory)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want %q", err, tc.want)
+			}
+			if _, err := os.Lstat(filepath.Join(parent, "empty", ".cress")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("rejected site has writer state: %v", err)
+			}
+		})
+	}
+}
+
 func TestBuildErrorsPreservePreviousOutput(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

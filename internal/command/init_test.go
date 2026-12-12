@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -52,6 +53,9 @@ func TestPromptSiteOptions(t *testing.T) {
 				t.Fatalf("error = %v, want error %v", err, test.wantError)
 			}
 			if test.wantError {
+				if !errors.Is(err, errInitCanceled) {
+					t.Fatalf("error = %v, want cancellation", err)
+				}
 				return
 			}
 			if options.Title != test.want.Title || options.Theme != test.want.Theme ||

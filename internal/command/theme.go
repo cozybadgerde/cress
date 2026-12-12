@@ -14,7 +14,7 @@ import (
 
 func listThemes(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() > 1 {
-		return fmt.Errorf("theme list accepts at most one site directory")
+		return usageError(command, "theme list accepts at most one site directory")
 	}
 	directory := "."
 	if command.Args().Present() {

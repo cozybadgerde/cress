@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/cozybadgerde/cress/internal/content"
@@ -27,13 +29,9 @@ func Build(ctx context.Context, directory string) (Result, error) {
 
 // BuildVersion validates named themes against the executable's runtime version.
 func BuildVersion(ctx context.Context, directory, version string) (result Result, buildErr error) {
-	site, err := filepath.Abs(directory)
+	site, err := ResolveSite(directory)
 	if err != nil {
-		return result, fmt.Errorf("resolve site directory: %w", err)
-	}
-	site, err = filepath.EvalSymlinks(site)
-	if err != nil {
-		return result, fmt.Errorf("resolve site directory: %w", err)
+		return result, err
 	}
 	writer, err := output.Acquire(ctx, site)
 	if err != nil {
@@ -41,6 +39,36 @@ func BuildVersion(ctx context.Context, directory, version string) (result Result
 	}
 	defer func() { buildErr = errors.Join(buildErr, writer.Close()) }()
 	return generate(ctx, buildRequest{site: site, version: version, writer: writer})
+}
+
+// ResolveSite returns the absolute, symlink-free path of a site directory.
+// It fails before any output is touched if directory is not a Cress site.
+func ResolveSite(directory string) (string, error) {
+	site, err := filepath.Abs(directory)
+	if err != nil {
+		return "", fmt.Errorf("resolve site directory: %w", err)
+	}
+	site, err = filepath.EvalSymlinks(site)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("site directory %q does not exist", directory)
+	}
+	if err != nil {
+		return "", fmt.Errorf("resolve site directory: %w", err)
+	}
+	info, err := os.Stat(site)
+	if err != nil {
+		return "", fmt.Errorf("inspect site directory: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("%q is not a directory", directory)
+	}
+	if _, err := os.Lstat(filepath.Join(site, "content")); errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%q is not a Cress site (no content/ folder). "+
+			"Run cress site init in a new or empty directory to create one", directory)
+	} else if err != nil {
+		return "", fmt.Errorf("inspect content directory: %w", err)
+	}
+	return site, nil
 }
 
 // PreviewRequest fixes the target and preview content visibility for one session.

@@ -8,7 +8,7 @@ import (
 
 func showVersion(cmd *cli.Command, deps Deps) error {
 	if cmd.Args().Present() {
-		return fmt.Errorf("version accepts no arguments")
+		return usageError(cmd, "version accepts no arguments")
 	}
 	if _, err := fmt.Fprintf(cmd.Root().Writer, "cress version %s\n", deps.Version); err != nil {
 		return fmt.Errorf("report version: %w", err)

@@ -50,11 +50,7 @@ func run(ctx context.Context, options Options, build buildFunc) (runErr error) {
 	if options.Port < 0 || options.Port > maxPort {
 		return fmt.Errorf("preview port must be between 0 and %d", maxPort)
 	}
-	site, err := filepath.Abs(options.Directory)
-	if err != nil {
-		return err
-	}
-	site, err = filepath.EvalSymlinks(site)
+	site, err := generator.ResolveSite(options.Directory)
 	if err != nil {
 		return err
 	}
