@@ -138,6 +138,65 @@ body_end = ["snippets/end.html"]
 	}
 }
 
+func TestBuildAndPreviewPreserveComplexSnippets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	head := `<!-- analytics --><script>const text = "</head>";</script>`
+	style := `<style>.example::after { content: "</head>"; }</style>`
+	footer := `<!-- footer --><script>const text = "</body>";</script>`
+	site := createSite(t, map[string]string{
+		"content/index.md":         "+++\ntitle = 'Home'\n+++",
+		"snippets/head.html":       head,
+		"snippets/style.html":      style,
+		"snippets/footer.html":     footer,
+		"static/css/overrides.css": "body { color: black; }",
+		"cress.toml": `[site]
+host = "https://example.org"
+[snippets]
+head = ["snippets/head.html", "snippets/style.html"]
+body_end = ["snippets/footer.html"]
+[styles]
+custom = ["static/css/overrides.css"]
+`,
+	})
+	if _, err := generator.BuildVersion(context.Background(), site, "1.2.0"); err != nil {
+		t.Fatal(err)
+	}
+	checkOutput := func(root string) {
+		t.Helper()
+		for _, name := range []string{"index.html", "404.html"} {
+			data, err := os.ReadFile(filepath.Join(root, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			document := string(data)
+			first, second, last := strings.Index(document, head), strings.Index(document, style), strings.Index(document, footer)
+			if first < 0 || second <= first || last <= second ||
+				!strings.Contains(document, `href="/css/overrides.css"`) {
+				t.Fatalf("%s changed or misplaced snippets and stylesheet:\n%s", name, document)
+			}
+		}
+	}
+	checkOutput(filepath.Join(site, "public"))
+
+	session, _, err := output.NewSession(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := session.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if _, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{
+		Version: "1.2.0", IncludeSnippets: true, Session: session,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	checkOutput(filepath.Join(session.Directory(), "public"))
+}
+
 func TestBuildSiteCustomStylesheets(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

@@ -214,6 +214,142 @@ func TestRenderRequiresSnippetsInOrder(t *testing.T) {
 	}
 }
 
+func TestSnippetPlacementWithRawTextAndComments(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		document string
+		snippets page.Snippets
+		wantErr  bool
+	}{
+		{
+			name:     "script text in head",
+			document: `<html><head><script>const text = "</head>";</script></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<script>const text = "</head>";</script>`}},
+		},
+		{
+			name:     "style text in head",
+			document: `<html><head><style>.example::after { content: "</head>"; }</style></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<style>.example::after { content: "</head>"; }</style>`}},
+		},
+		{
+			name:     "script text in body",
+			document: `<html><head></head><body><script>const text = "</body>";</script></body></html>`,
+			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>const text = "</body>";</script>`}},
+		},
+		{
+			name:     "comment markers inside script text",
+			document: `<html><head><script>const text = "<!-- marker -->";</script></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<script>const text = "<!-- marker -->";</script>`}},
+		},
+		{
+			name:     "head fragment contains comment",
+			document: `<html><head><!-- analytics --><meta name="analytics"></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<!-- analytics --><meta name="analytics">`}},
+		},
+		{
+			name:     "body fragment contains comment",
+			document: `<html><head></head><body><!-- analytics --><script>finish()</script><!-- trailing --></body></html>`,
+			snippets: page.Snippets{BodyEnd: []template.HTML{`<!-- analytics --><script>finish()</script>`}},
+		},
+		{
+			name:     "comments between body fragments",
+			document: `<html><head></head><body><script>first()</script><!-- between --><script>second()</script></body></html>`,
+			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>first()</script>`, `<script>second()</script>`}},
+		},
+		{
+			name:     "commented fragment before live fragment",
+			document: `<html><head><!-- <meta name="one"> --><meta name="one"><meta name="two"></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`, `<meta name="two">`}},
+		},
+		{
+			name:     "fragment hidden in enclosing comment",
+			document: `<html><head><!-- prefix <meta name="one"> suffix --></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
+			wantErr:  true,
+		},
+		{
+			name:     "comment fragment hidden in enclosing comment",
+			document: `<html><head><!-- outer <!-- inner --> --></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<!-- inner -->`}},
+			wantErr:  true,
+		},
+		{
+			name:     "body fragment hidden in enclosing comment",
+			document: `<html><head></head><body><!-- <script>finish()</script> --></body></html>`,
+			snippets: page.Snippets{BodyEnd: []template.HTML{`<script>finish()</script>`}},
+			wantErr:  true,
+		},
+		{
+			name:     "fragment inside script text",
+			document: `<html><head><script>const text = '<meta name="one">';</script></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
+			wantErr:  true,
+		},
+		{
+			name:     "fragment inside self-closing script",
+			document: `<html><head><script/>const text = '<meta name="one">';</script></head><body></body></html>`,
+			snippets: page.Snippets{Head: []template.HTML{`<meta name="one">`}},
+			wantErr:  true,
+		},
+		{
+			name:     "body fragment followed by content",
+			document: `<html><head></head><body><!-- analytics --><script>finish()</script><p>after</p></body></html>`,
+			snippets: page.Snippets{BodyEnd: []template.HTML{`<!-- analytics --><script>finish()</script>`}},
+			wantErr:  true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := verifySnippetPlacement([]byte(test.document), "test", test.snippets)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("placement error = %v; want error = %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestStylesheetPlacementIgnoresRawText(t *testing.T) {
+	for _, test := range []struct {
+		name, head string
+		wantErr    bool
+	}{
+		{
+			name: "script before real links",
+			head: `<script>const text = "</head>";</script>` +
+				`<link rel="stylesheet" href="/first.css"><link rel="stylesheet" href="/second.css">`,
+		},
+		{
+			name: "style before real links",
+			head: `<style>.example::after { content: "</head>"; }</style>` +
+				`<link rel="stylesheet" href="/first.css"><link rel="stylesheet" href="/second.css">`,
+		},
+		{
+			name:    "link inside script is not a stylesheet",
+			head:    `<script>const text = '<link rel="stylesheet" href="/first.css">';</script>` + `<link rel="stylesheet" href="/second.css">`,
+			wantErr: true,
+		},
+		{
+			name:    "links remain ordered",
+			head:    `<style>.x { content: "</head>"; }</style>` + `<link rel="stylesheet" href="/second.css"><link rel="stylesheet" href="/first.css">`,
+			wantErr: true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			document := []byte("<html><head>" + test.head + "</head><body></body></html>")
+			err := verifyStylesheetPlacement(document, "test", []string{"/first.css", "/second.css"})
+			if (err != nil) != test.wantErr {
+				t.Fatalf("placement error = %v; want error = %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestStylesheetPlacementHandlesEscapedURLs(t *testing.T) {
+	document := []byte(`<html><head><link rel="stylesheet" href="/style.css?one=1&amp;two=2"></head></html>`)
+	if err := verifyStylesheetPlacement(document, "test", []string{"/style.css?one=1&two=2"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRenderNotFound(t *testing.T) {
 	renderer, err := NewRenderer()
 	if err != nil {

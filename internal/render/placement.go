@@ -6,6 +6,8 @@ import (
 	"html/template"
 	"strings"
 
+	"golang.org/x/net/html"
+
 	"github.com/cozybadgerde/cress/internal/page"
 )
 
@@ -17,99 +19,34 @@ func verifyStylesheetPlacement(document []byte, themeName string, stylesheets []
 	if !ok {
 		return fmt.Errorf("theme %s: configured stylesheets must be linked in order inside <head>", themeName)
 	}
-	cursor := 0
-	for _, stylesheet := range stylesheets {
-		end, found := findStylesheetLink(head, stylesheet, cursor)
-		if !found {
-			return fmt.Errorf("theme %s: configured stylesheets must be linked in order inside <head>", themeName)
-		}
-		cursor = end
-	}
-	return nil
-}
-
-func findStylesheetLink(head []byte, stylesheet string, offset int) (int, bool) {
-	for offset < len(head) {
-		start, end, comment, found := nextHTMLToken(head, offset)
-		if !found {
-			return 0, false
-		}
-		if comment {
-			offset = end
+	scanner := newHTMLScanner(head)
+	next := 0
+	for tokenType, _, _ := scanner.next(); tokenType != html.ErrorToken; tokenType, _, _ = scanner.next() {
+		if tokenType != html.StartTagToken && tokenType != html.SelfClosingTagToken {
 			continue
 		}
-		name, closing, valid := htmlTagName(head[start:end])
-		if valid && !closing && name == "link" {
-			tag := head[start:end]
-			rel, hasRel := htmlAttributeValue(tag, "rel")
-			href, hasHref := htmlAttributeValue(tag, "href")
-			if hasRel && hasHref && hasStylesheetRel(rel) &&
-				href == template.HTMLEscapeString(stylesheet) {
-				return end, true
-			}
-		}
-		offset = end
-	}
-	return 0, false
-}
-
-func htmlAttributeValue(tag []byte, name string) (string, bool) {
-	cursor := 1
-	for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) && tag[cursor] != '>' && tag[cursor] != '/' {
-		cursor++
-	}
-	for cursor < len(tag) {
-		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
-			cursor++
-		}
-		if cursor >= len(tag) || tag[cursor] == '>' || tag[cursor] == '/' {
-			return "", false
-		}
-		start := cursor
-		for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) &&
-			tag[cursor] != '=' && tag[cursor] != '>' && tag[cursor] != '/' {
-			cursor++
-		}
-		attribute := strings.ToLower(string(tag[start:cursor]))
-		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
-			cursor++
-		}
-		if cursor >= len(tag) || tag[cursor] != '=' {
+		token := scanner.tokenizer.Token()
+		if token.Data != "link" {
 			continue
 		}
-		cursor++
-		for cursor < len(tag) && isHTMLWhitespace(tag[cursor]) {
-			cursor++
-		}
-		if cursor >= len(tag) {
-			return "", false
-		}
-		quote := tag[cursor]
-		if quote == '"' || quote == '\'' {
-			cursor++
-			start = cursor
-			for cursor < len(tag) && tag[cursor] != quote {
-				cursor++
+		var rel, href string
+		var hasRel, hasHref bool
+		for _, attribute := range token.Attr {
+			switch {
+			case attribute.Key == "rel" && !hasRel:
+				rel, hasRel = attribute.Val, true
+			case attribute.Key == "href" && !hasHref:
+				href, hasHref = attribute.Val, true
 			}
-			if cursor >= len(tag) {
-				return "", false
-			}
-			value := string(tag[start:cursor])
-			cursor++
-			if attribute == name {
-				return value, true
-			}
-			continue
 		}
-		start = cursor
-		for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) && tag[cursor] != '>' {
-			cursor++
-		}
-		if attribute == name {
-			return string(tag[start:cursor]), true
+		if hasRel && hasHref && hasStylesheetRel(rel) && href == stylesheets[next] {
+			next++
+			if next == len(stylesheets) {
+				return nil
+			}
 		}
 	}
-	return "", false
+	return fmt.Errorf("theme %s: configured stylesheets must be linked in order inside <head>", themeName)
 }
 
 func hasStylesheetRel(value string) bool {
@@ -137,137 +74,92 @@ func verifySnippetPlacement(document []byte, themeName string, snippets page.Sni
 	return nil
 }
 
+type htmlScanner struct {
+	tokenizer *html.Tokenizer
+	offset    int
+}
+
+func newHTMLScanner(source []byte) *htmlScanner {
+	return &htmlScanner{tokenizer: html.NewTokenizer(bytes.NewReader(source))}
+}
+
+func (scanner *htmlScanner) next() (html.TokenType, int, int) {
+	tokenType := scanner.tokenizer.Next()
+	start := scanner.offset
+	scanner.offset += len(scanner.tokenizer.Raw())
+	return tokenType, start, scanner.offset
+}
+
+func (scanner *htmlScanner) tagName() string {
+	name, _ := scanner.tokenizer.TagName()
+	return string(name)
+}
+
 func htmlSection(document []byte, tag string) ([]byte, bool) {
+	scanner := newHTMLScanner(document)
 	contentStart := -1
-	for offset := 0; offset < len(document); {
-		start, end, comment, found := nextHTMLToken(document, offset)
-		if !found {
-			return nil, false
+	for tokenType, start, end := scanner.next(); tokenType != html.ErrorToken; tokenType, start, end = scanner.next() {
+		if tokenType != html.StartTagToken && tokenType != html.EndTagToken {
+			continue
 		}
-		if !comment {
-			name, closing, valid := htmlTagName(document[start:end])
-			if valid && !closing && name == tag {
-				contentStart = end
-				break
-			}
+		if scanner.tagName() != tag {
+			continue
 		}
-		offset = end
-	}
-	if contentStart < 0 {
-		return nil, false
-	}
-	for offset := contentStart; offset < len(document); {
-		start, end, comment, found := nextHTMLToken(document, offset)
-		if !found {
-			return nil, false
+		if contentStart < 0 && tokenType == html.StartTagToken {
+			contentStart = end
+		} else if contentStart >= 0 && tokenType == html.EndTagToken {
+			return document[contentStart:start], true
 		}
-		if !comment {
-			name, closing, valid := htmlTagName(document[start:end])
-			if valid && closing && name == tag {
-				return document[contentStart:start], true
-			}
-		}
-		offset = end
 	}
 	return nil, false
 }
 
-func nextHTMLToken(source []byte, offset int) (int, int, bool, bool) {
-	if offset >= len(source) {
-		return 0, 0, false, false
-	}
-	relative := bytes.IndexByte(source[offset:], '<')
-	if relative < 0 {
-		return 0, 0, false, false
-	}
-	start := offset + relative
-	if bytes.HasPrefix(source[start:], []byte("<!--")) {
-		relativeEnd := bytes.Index(source[start+4:], []byte("-->"))
-		if relativeEnd < 0 {
-			return start, len(source), true, true
-		}
-		return start, start + 4 + relativeEnd + 3, true, true
-	}
-	if !isHTMLTokenStart(source, start) {
-		return start, start + 1, false, true
-	}
-	end, found := htmlTagEnd(source, start)
-	if !found {
-		return 0, 0, false, false
-	}
-	return start, end, false, true
+type protectedSpan struct {
+	start, end int
+	comment    bool
 }
 
-func isHTMLTokenStart(source []byte, start int) bool {
-	if start+1 >= len(source) {
+func protectedSpans(section []byte) []protectedSpan {
+	scanner := newHTMLScanner(section)
+	var spans []protectedSpan
+	rawText := false
+	for tokenType, start, end := scanner.next(); tokenType != html.ErrorToken; tokenType, start, end = scanner.next() {
+		switch tokenType {
+		case html.CommentToken:
+			spans = append(spans, protectedSpan{start: start, end: end, comment: true})
+		case html.StartTagToken, html.SelfClosingTagToken:
+			rawText = isRawTextElement(scanner.tagName())
+		case html.TextToken:
+			if rawText {
+				spans = append(spans, protectedSpan{start: start, end: end})
+			}
+		case html.EndTagToken:
+			rawText = false
+		}
+	}
+	return spans
+}
+
+func isRawTextElement(name string) bool {
+	switch name {
+	case "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title", "xmp":
+		return true
+	default:
 		return false
 	}
-	next := source[start+1]
-	if next == '/' {
-		return start+2 < len(source) && isHTMLLetter(source[start+2])
-	}
-	return next == '!' || next == '?' || isHTMLLetter(next)
 }
 
-func isHTMLLetter(value byte) bool {
-	return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z'
-}
-
-func htmlTagEnd(source []byte, start int) (int, bool) {
-	var quote byte
-	for index := start + 1; index < len(source); index++ {
-		if quote != 0 {
-			if source[index] == quote {
-				quote = 0
-			}
+func startsInsideProtectedSpan(start int, spans []protectedSpan) bool {
+	for _, span := range spans {
+		if start >= span.end {
 			continue
 		}
-		switch source[index] {
-		case '"', '\'':
-			quote = source[index]
-		case '>':
-			return index + 1, true
+		if start < span.start {
+			return false
 		}
+		return !span.comment || start > span.start
 	}
-	return 0, false
-}
-
-func htmlTagName(tag []byte) (string, bool, bool) {
-	if len(tag) < 3 || tag[0] != '<' {
-		return "", false, false
-	}
-	cursor := 1
-	closing := false
-	if tag[cursor] == '/' {
-		closing = true
-		cursor++
-	}
-	start := cursor
-	for cursor < len(tag) && !isHTMLWhitespace(tag[cursor]) &&
-		tag[cursor] != '/' && tag[cursor] != '>' {
-		cursor++
-	}
-	if cursor == start {
-		return "", false, false
-	}
-	return strings.ToLower(string(tag[start:cursor])), closing, true
-}
-
-func htmlWithoutComments(source []byte) []byte {
-	var result []byte
-	contentStart := 0
-	for offset := 0; offset < len(source); {
-		start, end, comment, found := nextHTMLToken(source, offset)
-		if !found {
-			break
-		}
-		if comment {
-			result = append(result, source[contentStart:start]...)
-			contentStart = end
-		}
-		offset = end
-	}
-	return append(result, source[contentStart:]...)
+	return false
 }
 
 func hasFragments(fragments []template.HTML) bool {
@@ -280,29 +172,38 @@ func hasFragments(fragments []template.HTML) bool {
 }
 
 func containsInOrder(section []byte, fragments []template.HTML) bool {
-	section = htmlWithoutComments(section)
+	spans := protectedSpans(section)
+	cursor := 0
 	for _, fragment := range fragments {
 		if len(fragment) == 0 {
 			continue
 		}
-		index := bytes.Index(section, []byte(fragment))
-		if index < 0 {
-			return false
+		for {
+			index := bytes.Index(section[cursor:], []byte(fragment))
+			if index < 0 {
+				return false
+			}
+			start := cursor + index
+			if !startsInsideProtectedSpan(start, spans) {
+				cursor = start + len(fragment)
+				break
+			}
+			cursor = start + 1
 		}
-		section = section[index+len(fragment):]
 	}
 	return true
 }
 
 func endsWithFragments(section []byte, fragments []template.HTML) bool {
-	remaining := htmlWithoutComments(section)
+	spans := protectedSpans(section)
+	end := len(section)
 	for index := len(fragments) - 1; index >= 0; index-- {
 		fragment := []byte(fragments[index])
 		if len(fragment) == 0 {
 			continue
 		}
 		var found bool
-		remaining, found = removeTrailingFragment(remaining, fragment)
+		end, found = findTrailingFragment(section, fragment, end, spans)
 		if !found {
 			return false
 		}
@@ -310,16 +211,36 @@ func endsWithFragments(section []byte, fragments []template.HTML) bool {
 	return true
 }
 
-func removeTrailingFragment(section, fragment []byte) ([]byte, bool) {
-	for end := len(section); end >= len(fragment); end-- {
-		if end < len(section) && !isHTMLWhitespace(section[end]) {
-			return nil, false
+func findTrailingFragment(section, fragment []byte, end int, spans []protectedSpan) (int, bool) {
+	for end >= len(fragment) {
+		start := end - len(fragment)
+		if bytes.Equal(section[start:end], fragment) && !startsInsideProtectedSpan(start, spans) {
+			return start, true
 		}
-		if bytes.Equal(section[end-len(fragment):end], fragment) {
-			return section[:end-len(fragment)], true
+		if end > 0 && isHTMLWhitespace(section[end-1]) {
+			end--
+			continue
+		}
+		commentStart := trailingCommentStart(end, spans)
+		if commentStart < 0 {
+			return 0, false
+		}
+		end = commentStart
+	}
+	return 0, false
+}
+
+func trailingCommentStart(end int, spans []protectedSpan) int {
+	for index := len(spans) - 1; index >= 0; index-- {
+		span := spans[index]
+		if span.end <= end {
+			if span.comment && span.end == end {
+				return span.start
+			}
+			break
 		}
 	}
-	return nil, false
+	return -1
 }
 
 func isHTMLWhitespace(value byte) bool {
