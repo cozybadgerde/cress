@@ -66,7 +66,30 @@ func renderContent(prepared *Page, config Config, files map[string]reference) er
 
 func prepareMarkdownAST(prepared *Page, config Config, references references) (preparedMarkdown, error) {
 	captions := &imageCaptionParser{captions: make(map[*ast.Image]string)}
-	markdown := goldmark.New(
+	markdown := newMarkdown(captions)
+	document := markdown.Parser().Parse(text.NewReader(prepared.body))
+	if captions.err != nil {
+		return preparedMarkdown{}, fmt.Errorf("%s: %w", prepared.Source, captions.err)
+	}
+	if err := prepareHeadingIDs(document, prepared.body); err != nil {
+		return preparedMarkdown{}, fmt.Errorf("%s: heading targets: %w", prepared.Source, err)
+	}
+	removeCaptionMarkers(captions.markers)
+	nodes := markdownNodes{references: references}
+	if err := ast.Walk(document, nodes.visit); err != nil {
+		return preparedMarkdown{}, fmt.Errorf("%s: resolve Markdown: %w", prepared.Source, err)
+	}
+	if err := replaceCaptionedImages(prepared, markdown, nodes.images, captions.captions, references); err != nil {
+		return preparedMarkdown{}, err
+	}
+	wrapTaskCheckBoxes(nodes.tasks)
+	return preparedMarkdown{
+		markdown: markdown, document: document, codeBlocks: nodes.codeBlocks, tables: nodes.tables,
+	}, nil
+}
+
+func newMarkdown(captions *imageCaptionParser) goldmark.Markdown {
+	return goldmark.New(
 		goldmark.WithExtensions(
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignNone)),
 			extension.Strikethrough, extension.TaskList),
@@ -75,74 +98,76 @@ func prepareMarkdownAST(prepared *Page, config Config, references references) (p
 		goldmark.WithRendererOptions(goldhtml.WithUnsafe(),
 			renderer.WithNodeRenderers(util.Prioritized(markupRenderer{}, 50))),
 	)
-	document := markdown.Parser().Parse(text.NewReader(prepared.body))
-	if captions.err != nil {
-		return preparedMarkdown{}, fmt.Errorf("%s: %w", prepared.Source, captions.err)
+}
+
+// markdownNodes resolves references and collects nodes that later steps
+// replace, so the document is walked only once.
+type markdownNodes struct {
+	references references
+	images     []*ast.Image
+	codeBlocks []*ast.FencedCodeBlock
+	tables     []*extensionast.Table
+	tasks      []*extensionast.TaskCheckBox
+}
+
+func (nodes *markdownNodes) visit(node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
 	}
-	if err := prepareHeadingIDs(document, prepared.body); err != nil {
-		return preparedMarkdown{}, fmt.Errorf("%s: heading targets: %w", prepared.Source, err)
+	switch node := node.(type) {
+	case *ast.Paragraph:
+		markStandaloneLink(node)
+	case *ast.Link:
+		resolved, err := nodes.references.resolve(decodeDestination(node.Destination))
+		if err != nil {
+			return ast.WalkStop, err
+		}
+		node.Destination = util.EscapeHTML([]byte(resolved))
+	case *ast.Image:
+		resolved, err := nodes.references.resolveImage(decodeDestination(node.Destination))
+		if err != nil {
+			return ast.WalkStop, err
+		}
+		node.Destination = util.EscapeHTML([]byte(resolved))
+		nodes.images = append(nodes.images, node)
+	case *ast.FencedCodeBlock:
+		nodes.codeBlocks = append(nodes.codeBlocks, node)
+	case *extensionast.Table:
+		nodes.tables = append(nodes.tables, node)
+	case *extensionast.TableCell:
+		if node.Alignment != extensionast.AlignNone {
+			node.SetAttributeString("class", []byte("align-"+node.Alignment.String()))
+		}
+	case *extensionast.TaskCheckBox:
+		nodes.tasks = append(nodes.tasks, node)
 	}
-	for _, marker := range captions.markers {
+	return ast.WalkContinue, nil
+}
+
+func markStandaloneLink(paragraph *ast.Paragraph) {
+	if paragraph.ChildCount() != 1 {
+		return
+	}
+	switch paragraph.FirstChild().(type) {
+	case *ast.Link, *ast.AutoLink:
+		paragraph.SetAttributeString("class", []byte("standalone-link"))
+	}
+}
+
+func removeCaptionMarkers(markers []ast.Node) {
+	for _, marker := range markers {
 		if parent := marker.Parent(); parent != nil {
 			parent.RemoveChild(parent, marker)
 		}
 	}
-	var images []*ast.Image
-	var blocks []*ast.FencedCodeBlock
-	var tables []*extensionast.Table
-	var tasks []*extensionast.TaskCheckBox
-	err := ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch node := node.(type) {
-		case *ast.Paragraph:
-			if node.ChildCount() == 1 {
-				switch node.FirstChild().(type) {
-				case *ast.Link, *ast.AutoLink:
-					node.SetAttributeString("class", []byte("standalone-link"))
-				}
-			}
-		case *ast.Link:
-			resolved, err := references.resolve(decodeDestination(node.Destination))
-			if err != nil {
-				return ast.WalkStop, err
-			}
-			node.Destination = util.EscapeHTML([]byte(resolved))
-		case *ast.Image:
-			resolved, err := references.resolveImage(decodeDestination(node.Destination))
-			if err != nil {
-				return ast.WalkStop, err
-			}
-			node.Destination = util.EscapeHTML([]byte(resolved))
-			images = append(images, node)
-		case *ast.FencedCodeBlock:
-			blocks = append(blocks, node)
-		case *extensionast.Table:
-			tables = append(tables, node)
-		case *extensionast.TableCell:
-			if node.Alignment != extensionast.AlignNone {
-				node.SetAttributeString("class", []byte("align-"+node.Alignment.String()))
-			}
-		case *extensionast.TaskCheckBox:
-			tasks = append(tasks, node)
-		}
-		return ast.WalkContinue, nil
-	})
-	if err != nil {
-		return preparedMarkdown{}, fmt.Errorf("%s: resolve Markdown: %w", prepared.Source, err)
-	}
-	if err := replaceCaptionedImages(prepared, markdown, images, captions.captions, references); err != nil {
-		return preparedMarkdown{}, err
-	}
+}
+
+func wrapTaskCheckBoxes(tasks []*extensionast.TaskCheckBox) {
 	for _, task := range tasks {
 		parent := task.Parent()
 		parent.InsertBefore(parent, task, &markup{value: "<label>"})
 		parent.AppendChild(parent, &markup{value: "</label>"})
 	}
-	return preparedMarkdown{
-		markdown: markdown, document: document, codeBlocks: blocks, tables: tables,
-	}, nil
 }
 
 func renderPreparedMarkdown(prepared *Page, staged preparedMarkdown, config Config, references references) error {
