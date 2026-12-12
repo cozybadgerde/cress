@@ -198,7 +198,7 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 		return err
 	}
 	record := installRecord{
-		Version: 1, Name: prepared.name, Stage: stage, Backup: backup,
+		Version: installRecordVersion, Name: prepared.name, Stage: stage, Backup: backup,
 		Previous: existing, Replacement: replacement,
 	}
 	data, err := json.Marshal(record)
@@ -230,12 +230,19 @@ func Install(ctx context.Context, prepared PreparedInstall, options InstallOptio
 	if err != nil || verifiedBackup != existing {
 		return installGuidance(errors.Join(fmt.Errorf("previous theme backup changed"), err))
 	}
-	if err := root.Remove(installRecordPath); err != nil {
-		return installGuidance(fmt.Errorf("complete theme transaction: %w", err))
+	current, err = inspectInstallIdentity(root, destination)
+	if err != nil || current != replacement {
+		return installGuidance(errors.Join(fmt.Errorf("replacement theme changed before commit"), err))
 	}
-	if err := root.RemoveAll(backup); err != nil {
-		return fmt.Errorf("theme %s installed, but could not remove previous theme backup %s: %w",
-			prepared.name, backup, err)
+	remainingStage, err := inspectInstallIdentity(root, record.Stage)
+	if err != nil || remainingStage != (installIdentity{}) {
+		return installGuidance(errors.Join(fmt.Errorf("theme stage changed before commit"), err))
+	}
+	if err := commitInstall(root, record, data); err != nil {
+		return installGuidance(err)
+	}
+	if err := recoverInstall(root); err != nil {
+		return fmt.Errorf("theme %s installed, but previous theme cleanup failed: %w", prepared.name, err)
 	}
 	return nil
 }

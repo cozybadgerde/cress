@@ -133,7 +133,10 @@ Theme initialization and installation take the same lock without preparing
 generated output. Builds, preview attempts, theme initialization, and
 installation recover verified interrupted theme replacements before using or
 changing themes. Installation records directory identities and content
-digests before replacement; ambiguous recovery evidence is preserved.
+digests before replacement. Once the new theme and old backup are verified,
+an atomic record update commits the replacement. Recovery restores the old
+theme before commit, or retains the new theme and removes a verified backup
+after commit. Ambiguous or partly removed backup evidence is preserved.
 A private versioned record pairs the current output token with
 `public/.cress-output.json`; the marker's path is reserved by the collision
 checker. New and empty destinations need no previous ownership token.

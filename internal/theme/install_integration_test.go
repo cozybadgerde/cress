@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -500,6 +501,224 @@ func TestRecoverInstallPreservesChangedBackup_integration(t *testing.T) {
 	}
 }
 
+func TestRecoverCommittedInstall_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, backupRemoved := range []bool{false, true} {
+		t.Run(fmt.Sprintf("backup-removed-%t", backupRemoved), func(t *testing.T) {
+			site, record := interruptedThemeInstall(t, "published")
+			writeCommittedInstallRecord(t, site, installRecordPath)
+			if backupRemoved {
+				if err := os.RemoveAll(filepath.Join(site, record.Backup)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 {
+				if err := RecoverInstall(site); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "new.txt")); err != nil || string(data) != "replacement" {
+				t.Fatalf("committed theme = %q, %v", data, err)
+			}
+			for _, name := range []string{record.Backup, record.Stage, installRecordPath} {
+				if _, err := os.Lstat(filepath.Join(site, name)); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("committed recovery left %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRecoverCommittedInstallPreservesAmbiguousEvidence_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, change := range []string{"changed backup", "partial backup", "changed replacement", "unknown record field"} {
+		t.Run(change, func(t *testing.T) {
+			site, record := interruptedThemeInstall(t, "published")
+			writeCommittedInstallRecord(t, site, installRecordPath)
+			backupFile := filepath.Join(site, record.Backup, "user.txt")
+			replacementFile := filepath.Join(site, "themes", "demo", "new.txt")
+			switch change {
+			case "changed backup":
+				if err := os.WriteFile(backupFile, []byte("changed"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			case "partial backup":
+				if err := os.Remove(backupFile); err != nil {
+					t.Fatal(err)
+				}
+			case "changed replacement":
+				if err := os.WriteFile(replacementFile, []byte("edited"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			case "unknown record field":
+				name := filepath.Join(site, installRecordPath)
+				data, err := os.ReadFile(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data = append(data[:len(data)-1], []byte(`,"unknown":"keep"}`)...)
+				if err := os.WriteFile(name, data, 0o600); err != nil { // #nosec G703 -- update the test site's record
+					t.Fatal(err)
+				}
+			}
+			for range 2 {
+				if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+					t.Fatalf("ambiguous committed recovery returned %v", err)
+				}
+			}
+			for _, name := range []string{record.Backup, installRecordPath, "themes/demo"} {
+				if _, err := os.Lstat(filepath.Join(site, name)); err != nil {
+					t.Errorf("recovery changed %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRecoverPendingInstallCommit_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site, record := interruptedThemeInstall(t, "published")
+	writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+	if err := RecoverInstall(site); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(site, "themes", "demo", "user.txt")); err != nil || string(data) != "previous" {
+		t.Fatalf("previous theme = %q, %v", data, err)
+	}
+	for _, name := range []string{record.Backup, record.Stage, installRecordPath, "themes/.cress-install-transaction.next"} {
+		if _, err := os.Lstat(filepath.Join(site, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("recovery left %s: %v", name, err)
+		}
+	}
+}
+
+func TestRecoverInstallPreservesUnverifiedNextRecord_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, scenario := range []string{"partial", "mismatched", "unknown field", "orphan", "symlink", "changed backup", "changed replacement"} {
+		t.Run(scenario, func(t *testing.T) {
+			site, record := interruptedThemeInstall(t, "published")
+			next := filepath.Join(site, "themes", ".cress-install-transaction.next")
+			switch scenario {
+			case "partial":
+				if err := os.WriteFile(next, []byte("{"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			case "mismatched":
+				writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+				data, err := os.ReadFile(next)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data = bytes.Replace(data, []byte(`"name":"demo"`), []byte(`"name":"other"`), 1)
+				if err := os.WriteFile(next, data, 0o600); err != nil { // #nosec G703 -- update the test site's record
+					t.Fatal(err)
+				}
+			case "unknown field":
+				writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+				data, err := os.ReadFile(next)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data = append(data[:len(data)-1], []byte(`,"unknown":"keep"}`)...)
+				if err := os.WriteFile(next, data, 0o600); err != nil { // #nosec G703 -- update the test site's record
+					t.Fatal(err)
+				}
+			case "orphan":
+				writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+				if err := os.Remove(filepath.Join(site, installRecordPath)); err != nil {
+					t.Fatal(err)
+				}
+			case "symlink":
+				if err := os.Symlink(filepath.Join(site, installRecordPath), next); err != nil {
+					t.Fatal(err)
+				}
+			case "changed backup":
+				writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+				if err := os.WriteFile(filepath.Join(site, record.Backup, "user.txt"), []byte("changed"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			case "changed replacement":
+				writeCommittedInstallRecord(t, site, "themes/.cress-install-transaction.next")
+				if err := os.WriteFile(filepath.Join(site, "themes", "demo", "new.txt"), []byte("edited"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 {
+				if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+					t.Fatalf("unverified next record recovery returned %v", err)
+				}
+			}
+			for _, name := range []string{record.Backup, "themes/demo", "themes/.cress-install-transaction.next"} {
+				if _, err := os.Lstat(filepath.Join(site, name)); err != nil {
+					t.Errorf("recovery changed %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCommitInstallPreservesChangedRecord_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site, record := interruptedThemeInstall(t, "published")
+	recordPath := filepath.Join(site, installRecordPath)
+	previous, err := os.ReadFile(recordPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(recordPath, []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := commitInstall(root, record, previous); err == nil {
+		t.Fatal("commit replaced a changed transaction record")
+	}
+	if data, err := os.ReadFile(recordPath); err != nil || string(data) != "changed" {
+		t.Fatalf("changed record = %q, %v", data, err)
+	}
+	if _, err := os.Lstat(filepath.Join(site, nextInstallRecordPath)); err != nil {
+		t.Fatalf("next record was not preserved: %v", err)
+	}
+}
+
+func writeCommittedInstallRecord(t *testing.T, site, target string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(site, installRecordPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record installRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatal(err)
+	}
+	record.Version = 2
+	record.Phase = "committed"
+	data, err = json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(site, target), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func interruptedThemeInstall(t *testing.T, phase string) (string, installRecord) {
 	t.Helper()
 	site := t.TempDir()
@@ -617,6 +836,73 @@ func TestInstallRequiresConfirmationAndReplacesWholeTheme_integration(t *testing
 	}
 	if _, err := os.Stat(filepath.Join(site, "themes", "demo", "theme.json")); err != nil {
 		t.Fatalf("replacement package missing: %v", err)
+	}
+	for _, name := range []string{installRecordPath, nextInstallRecordPath} {
+		if _, err := os.Lstat(filepath.Join(site, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("successful installation left %s: %v", name, err)
+		}
+	}
+}
+
+func TestInstallRetainsCommittedRecordWhenCleanupFails_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root can remove files in a read-only directory")
+	}
+	site := t.TempDir()
+	prepared := prepareValidTheme(t, site)
+	themes := filepath.Join(site, "themes")
+	old := filepath.Join(themes, "demo")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "user.txt"), []byte("previous"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(old, 0o700); err != nil && !errors.Is(err, os.ErrNotExist) { // #nosec G302 -- restore access to a test directory
+			t.Error(err)
+		}
+		entries, err := os.ReadDir(themes)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), ".cress-backup-") {
+				if err := os.Chmod(filepath.Join(themes, entry.Name()), 0o700); err != nil { // #nosec G302 -- restore access to a test directory
+					t.Error(err)
+				}
+			}
+		}
+	})
+	if err := os.Chmod(old, 0o500); err != nil { // #nosec G302 -- make the test directory read-only
+		t.Fatal(err)
+	}
+	err := Install(context.Background(), prepared, InstallOptions{
+		Site: site, Confirm: func(string, bool) (bool, error) { return true, nil },
+	})
+	if err == nil || !strings.Contains(err.Error(), "installed") || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("backup cleanup failure returned %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(site, installRecordPath))
+	if err != nil {
+		t.Fatalf("committed transaction was not retained: %v", err)
+	}
+	var record installRecord
+	if err := json.Unmarshal(data, &record); err != nil || record.Version != 2 || record.Phase != installPhaseCommitted {
+		t.Fatalf("committed transaction = %+v, %v", record, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(site, record.Backup, "user.txt")); err != nil || string(data) != "previous" {
+		t.Fatalf("backup = %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(old, "theme.json")); err != nil {
+		t.Fatalf("committed replacement missing: %v", err)
+	}
+	if err := RecoverInstall(site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
+		t.Fatalf("retry of failed cleanup returned %v", err)
 	}
 }
 

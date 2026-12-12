@@ -366,13 +366,15 @@ content.
 
 Builds, preview attempts, theme initialization, and installations share a site
 lock. Theme initialization and installation fail if another writer holds it;
-retry after that operation finishes. If replacement is interrupted, the next
-of these operations restores the previous theme when Cress can verify the
-transaction. If recovery is ambiguous, Cress preserves the files and reports
-where to inspect them. Do not delete the recovery evidence until
-you have identified and saved the theme you want to keep. Once the chosen
-theme is in `themes/<name>/` and any other data is safely copied, move the
-reported transaction record out of `themes/` and retry.
+retry after that operation finishes. If replacement is interrupted before
+Cress commits the verified new theme, the next of these operations restores
+the previous theme when it can verify the transaction. After commit, recovery
+keeps the new theme and removes the verified old backup. If recovery is
+ambiguous or cleanup was interrupted partway through, Cress preserves the
+remaining files and reports where to inspect them. Do not delete the recovery
+evidence until you have identified and saved the theme you want to keep. Once
+the chosen theme is in `themes/<name>/` and any other data is safely copied,
+move the reported transaction records out of `themes/` and retry.
 
 Cozy Badger maintains more themes in
 [cress-themes](https://github.com/cozybadgerde/cress-themes). Its

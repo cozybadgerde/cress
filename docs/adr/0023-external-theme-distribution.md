@@ -65,10 +65,11 @@ theme can override a built-in theme with the same name.
 
 Installation shares the site writer lock with builds, preview attempts, and
 theme initialization. It records a replacement before moving the old
-directory. The next build, preview attempt, theme initialization, or
-installation restores the previous theme when the recorded directories and
-their contents can be verified. Ambiguous evidence is preserved for
-inspection.
+directory. Once the new theme and old backup are verified, Cress commits the
+replacement before deleting the backup. The next build, preview attempt,
+theme initialization, or installation restores the previous theme before
+commit, or keeps the committed new theme and removes a verified backup.
+Ambiguous evidence is preserved for inspection.
 
 Only the explicit install command may fetch a theme archive. Generation and
 preview use local inputs and remain offline. The collection owns its
