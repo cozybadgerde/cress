@@ -332,8 +332,8 @@ help remain accessible at the root. Site initialization produces a
 ready-to-build site; theme initialization produces a renderable local
 package. Neither silently overwrites user files.
 
-An explicitly requested online check reports available stable Cress releases
-without installing software. Version information otherwise remains offline.
+Version information is offline. Cress itself never contacts the network; a
+separate install script installs and updates it.
 
 Generation works offline with local inputs and available themes, produces
 deployable static files, and does not deploy them.
@@ -496,7 +496,9 @@ Intel/AMD 64-bit. Generated files are independent of the generator's operating s
 
 Distribute versioned releases under BSD-3-Clause through GitHub Releases.
 Provide downloadable archives with the executable, required licenses and
-notices, and installation and verification instructions.
+notices, and installation and verification instructions. Provide a
+one-command install that verifies the download and also updates an existing
+installation.
 
 Users must be able to verify release authenticity and artifact integrity,
 including the identity of the expected release publisher.
@@ -629,6 +631,8 @@ Accepted ADRs record architectural decisions and their rationale.
 - [0022: Build-time syntax highlighting](adr/0022-build-time-syntax-highlighting.md).
 - [0023: Theme discovery and installation](adr/0023-external-theme-distribution.md).
 - [0024: Interactive site initialization](adr/0024-interactive-site-initialization.md).
-- [0025: Explicit release check](adr/0025-explicit-release-check.md).
+- [0025: Explicit release check](adr/0025-explicit-release-check.md)
+  (superseded by 0028).
 - [0026: External build checks](adr/0026-external-build-checks.md).
 - [0027: Manual theme installation](adr/0027-manual-theme-installation.md).
+- [0028: Install and update with a script](adr/0028-install-script-updates.md).

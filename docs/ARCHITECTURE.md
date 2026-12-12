@@ -6,9 +6,9 @@ decision rationale.
 ## System context
 
 Cress is a single executable. Generation uses local inputs and embedded
-themes, so builds and previews work without network access. Only the explicit
-release check may contact GitHub. Theme downloads, deployment, and hosting
-stay outside Cress.
+themes, so builds and previews work without network access. The executable
+makes no network requests. Installing and updating Cress, theme downloads,
+deployment, and hosting stay outside Cress.
 
 ```text
                  site project

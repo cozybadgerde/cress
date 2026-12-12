@@ -15,25 +15,12 @@ Follow the [installation guide](INSTALL.md), then check that it works:
 cress --version
 ```
 
-## Check for a Cress release
+## Update Cress
 
-To check the installed version without network access, run `cress --version`
-or `cress version`. To check for a newer stable release, run:
-
-```sh
-cress version --check
-```
-
-This command contacts the public Cress GitHub Releases API. It reports the
-highest published stable semantic version and its release link. Drafts,
-prereleases, and invalid release tags are excluded. The comparison follows
-semantic version precedence, which ignores build metadata. Development
-versions that cannot be compared are reported as such.
-
-An available release does not change the command's successful exit status.
-Network, rate-limit, and invalid-response errors produce an unsuccessful exit
-status. The check does not download or install software. Follow the
-[installation guide](INSTALL.md) to verify and install a release.
+Run the install command from the [installation guide](INSTALL.md) again. It
+installs the latest stable release, reports the old and new versions, and
+does nothing if that release is already installed. New releases are listed
+on the [releases page](https://github.com/cozybadgerde/cress/releases).
 
 ## Enable shell completion
 

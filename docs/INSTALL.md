@@ -1,25 +1,62 @@
 # Installation guide
 
-Check the [releases page](https://github.com/cozybadgerde/cress/releases)
-for available archives. If no suitable release is available, follow
+Cress ships for Apple Silicon macOS (`darwin_arm64`), Linux ARM64
+(`linux_arm64`), and Linux Intel/AMD 64-bit (`linux_amd64`). Windows, Intel
+macOS, and 32-bit ARM are not supported targets. On other platforms, follow
 [local source setup](DEVELOPER.md#local-setup) and
 [build the executable](DEVELOPER.md#building). The source build writes
 `bin/cress`. Add that directory to your `PATH` or use the executable's full
 path in place of `cress` in the guides.
 
-## Select an archive
+The executable embeds its themes and needs no Go toolchain or separate
+runtime theme files.
+
+## Install with the script
+
+Run:
+
+```sh
+curl -sSfL https://raw.githubusercontent.com/cozybadgerde/cress/trunk/scripts/install.sh | sh
+```
+
+The script downloads the latest stable release for your platform, checks it
+against the release's `checksums.txt`, and installs `cress` into
+`$HOME/.local/bin`. If [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+is installed, the script first verifies the release signature. Otherwise it
+reports that it skipped the signature check. Install Cosign to verify that
+the release comes from the Cress release workflow.
+
+Pass options after `sh -s --`. Use `-b` for another directory and `-t` for a
+specific release tag:
+
+```sh
+curl -sSfL https://raw.githubusercontent.com/cozybadgerde/cress/trunk/scripts/install.sh | sh -s -- -b /usr/local/bin -t v1.1.0
+```
+
+The `CRESS_BINDIR` and `CRESS_VERSION` environment variables set the same
+options. Add the install directory to your shell's `PATH` if the script
+reports that it is missing, then check the installation:
+
+```sh
+cress --version
+```
+
+To update Cress, run the same command again. The script reports the old and
+new versions and does nothing if the release is already installed.
+
+Continue with [creating your site](USER.md#create-your-site).
+
+## Install manually
+
+Use these steps if you'd rather not run the script.
+
+### Select an archive
 
 Download from <https://github.com/cozybadgerde/cress/releases>.
-Choose `darwin_arm64` for Apple Silicon macOS, `linux_arm64` for Linux
-ARM64, or `linux_amd64` for Linux Intel/AMD 64-bit. Windows, Intel macOS,
-and 32-bit ARM are not supported targets.
-
-Download the archive, the matching platform's `.licenses.csv`, `checksums.txt`,
+Download the archive for your platform, its `.licenses.csv`, `checksums.txt`,
 and `checksums.txt.sigstore.json` from the same release.
-The executable embeds its themes and needs no Go
-toolchain or separate runtime theme files.
 
-## Verify before extracting
+### Verify before extracting
 
 Install Cosign using
 <https://docs.sigstore.dev/cosign/system_config/installation/>.
@@ -56,7 +93,7 @@ This command also reports the files you didn't download as missing. Look
 for `OK` next to both of yours. Stop if the signature, identity, or any
 digest doesn't match.
 
-## Install
+### Extract and install
 
 Extract only the verified archive. Enter its exact filename at the prompt:
 
@@ -75,7 +112,7 @@ Add `$HOME/.local/bin` to your shell's `PATH` if needed. Keep `LICENSE`,
 cress --version
 ```
 
-Continue with [creating your site](USER.md#create-your-site).
+To update, repeat these steps with the newer release.
 
 Cress isn't notarized by Apple, so macOS may warn about it. Don't turn off
 system-wide protections to install it.

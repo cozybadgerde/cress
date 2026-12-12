@@ -25,7 +25,17 @@ and a theme.
 
 ## Getting started
 
-[Install Cress](docs/INSTALL.md), then create and preview a site:
+Install Cress on Apple Silicon macOS or 64-bit Linux:
+
+```sh
+curl -sSfL https://raw.githubusercontent.com/cozybadgerde/cress/trunk/scripts/install.sh | sh
+```
+
+Run the same command again to update. The
+[installation guide](docs/INSTALL.md) covers other install directories,
+specific versions, signature verification, and manual installation.
+
+Create and preview a site:
 
 ```sh
 cress site init my-site

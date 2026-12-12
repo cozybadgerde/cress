@@ -2,6 +2,10 @@
 
 Status: accepted.
 
+This decision is superseded by
+[ADR 0028](0028-install-script-updates.md). Cress no longer checks for
+releases; the install script installs and updates it.
+
 Date: 2026-12-11.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
