@@ -26,7 +26,8 @@ func discoverThemeFiles(ctx context.Context, source fs.FS, language string) (the
 		}
 		if name != "theme.json" &&
 			(!strings.HasPrefix(name, "templates/") || !strings.HasSuffix(name, ".gohtml")) &&
-			!strings.HasPrefix(name, "public/") && name != "locales/"+language+".toml" {
+			!strings.HasPrefix(name, "public/") && name != "locales/"+language+".toml" &&
+			name != "locales/en.toml" {
 			file, err := source.Open(name)
 			if err != nil {
 				return fmt.Errorf("open %s: %w", name, err)

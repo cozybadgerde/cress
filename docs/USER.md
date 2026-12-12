@@ -126,8 +126,10 @@ as flags. Enter accepts the default. Skipping the host leaves it unset.
 
 Interactive setup requires terminal input and output. It fails instead of
 guessing when either is redirected or unavailable. Built-in themes support
-the exact languages `en` and `de`. Invalid titles, themes, languages, hosts,
-paths, and theme-label combinations fail before Cress creates site files.
+the exact languages `en` and `de`. Other valid languages produce warnings
+and use English labels or placeholders where translations are missing.
+Invalid titles, themes, languages, hosts, and paths fail before Cress creates
+site files.
 The language changes theme labels, not the English sample content.
 
 ## Write your first page
@@ -362,7 +364,13 @@ installation replaces its entire directory. Cress refuses to install when it
 cannot prompt. Installation does not select the theme; change `[theme] name`
 in `cress.toml` to use it.
 Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
-content.
+content. If the site language changes during installation, Cress stops
+without replacing the theme. Run the command again with the new language.
+
+Missing theme labels warn during installation, site initialization, build,
+and preview. Cress uses the English label when available, or a visible
+placeholder otherwise. Check the warnings and add translations before
+publishing if the fallback is unsuitable.
 
 Builds, preview attempts, theme initialization, and installations share a site
 lock. Theme initialization and installation fail if another writer holds it;

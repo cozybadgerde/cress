@@ -154,8 +154,9 @@ func initSite(ctx context.Context, command *cli.Command, input io.Reader) error 
 			return err
 		}
 	}
-	if err := scaffold.Init(ctx, directory, options); err != nil {
-		return err
+	warnings, initErr := scaffold.Init(ctx, directory, options)
+	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil || initErr != nil {
+		return errors.Join(initErr, err)
 	}
 	if _, err := fmt.Fprintf(command.Root().Writer, "Created site in %s.\nEdit its cress.toml and content/, then run: cress site build %q\n", directory, directory); err != nil {
 		return fmt.Errorf("report site initialization: %w", err)

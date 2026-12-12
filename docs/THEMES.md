@@ -128,13 +128,18 @@ Two helpers are available:
   including the site's URL prefix. The file must exist.
 - `{{label "read_more"}}` returns a translated text from
   `locales/<language>.toml`, for example `read_more = "Read more"`. The
-  language must match exactly: `en-US` doesn't fall back to `en`. A missing
-file or key fails the build. An empty optional label stays empty.
+  configured language is matched exactly. For missing labels, Cress warns and
+  uses the English label, or `[missing label: read_more]` if that is missing
+  too. An empty optional label stays empty.
 
-Every theme needs a locale file for the site's exact language with non-empty
-`not_found_title` and `not_found_message` labels. Other labels are optional
-unless your templates use them. A language such as `en-US` does not fall back
-to `en`. A locale file that exists must be valid, even if unused.
+Provide non-empty `not_found_title` and `not_found_message` labels for each
+supported language. Cress treats blank values for these two labels as missing.
+The configured locale and the English locale, when present, must both be
+valid TOML maps of plain-text labels.
+
+Installation checks the required 404 labels and English locale keys. Build
+and preview also check labels requested while rendering, including dynamic
+keys.
 
 Templates cannot read files, access the network, inspect environment
 variables, or run commands.
@@ -290,9 +295,8 @@ Follow the practices in the
 ## Translating labels
 
 Built-in themes provide `en` and `de`. If your theme uses `label`, add a
-locale file for each language your users need. A site whose language has no
-locale file fails to build with your theme, rather than showing the wrong
-language.
+locale file for each language your users need. Missing labels warn and fall
+back to English or a placeholder, so the resulting site may mix languages.
 
 ## Sharing your theme
 

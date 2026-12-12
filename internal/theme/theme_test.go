@@ -94,6 +94,58 @@ func TestManifestUnknownCaseVariantsDoNotOverrideKnownFields(t *testing.T) {
 	}
 }
 
+func TestLabelFallbacks(t *testing.T) {
+	files := fstest.MapFS{
+		"theme.json":               {Data: []byte(validManifest)},
+		"templates/page.gohtml":    {Data: []byte("page")},
+		"templates/landing.gohtml": {Data: []byte("landing")},
+		"templates/list.gohtml":    {Data: []byte("list")},
+		"templates/404.gohtml":     {Data: []byte("404")},
+		"locales/en.toml": {Data: []byte(
+			"translated = 'English'\nempty_optional = 'English'\nnot_found_title = 'Not found'\nnot_found_message = ''\n",
+		)},
+		"locales/es.toml": {Data: []byte(
+			"translated = 'Espanol'\nempty_optional = ''\nnot_found_title = ' '\n",
+		)},
+	}
+	pkg, _, err := loadPackage(context.Background(), files, Request{Name: "demo", Language: "es"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		key, value string
+	}{
+		{"translated", "Espanol"},
+		{"empty_optional", ""},
+		{"not_found_title", "Not found"},
+		{"not_found_message", "[missing label: not_found_message]"},
+		{"unknown", "[missing label: unknown]"},
+	} {
+		value, err := pkg.Label(test.key)
+		if err != nil || value != test.value {
+			t.Errorf("label %q = %q, %v; want %q", test.key, value, err, test.value)
+		}
+	}
+	if _, err := pkg.Label("unknown"); err != nil {
+		t.Fatal(err)
+	}
+	warnings := strings.Join(pkg.Warnings(), "\n")
+	if len(pkg.Warnings()) != 3 || !strings.Contains(warnings, `not_found_title`) ||
+		!strings.Contains(warnings, "using English") || !strings.Contains(warnings, "using a placeholder") {
+		t.Fatalf("fallback diagnostics: %s", warnings)
+	}
+	for _, name := range []string{"en", "es"} {
+		t.Run("invalid "+name, func(t *testing.T) {
+			original := files["locales/"+name+".toml"]
+			files["locales/"+name+".toml"] = &fstest.MapFile{Data: []byte("broken = [")}
+			defer func() { files["locales/"+name+".toml"] = original }()
+			if _, _, err := loadPackage(context.Background(), files, Request{Language: "es"}); err == nil {
+				t.Fatal("invalid locale accepted")
+			}
+		})
+	}
+}
+
 func TestPackageHelpersAndBoundaries(t *testing.T) {
 	files := fstest.MapFS{
 		"theme.json":               {Data: []byte(validManifest)},
@@ -107,7 +159,6 @@ func TestPackageHelpersAndBoundaries(t *testing.T) {
 			"more = '<More>'\nnot_found_title = 'Page not found'\nnot_found_message = 'Missing'\n",
 		)},
 	}
-
 	pkg, _, err := loadPackage(context.Background(), files, Request{Name: "demo", Language: "en", Prefix: "/company/"})
 	if err != nil {
 		t.Fatal(err)
@@ -127,15 +178,15 @@ func TestPackageHelpersAndBoundaries(t *testing.T) {
 			t.Errorf("private/invalid asset accepted: %s", name)
 		}
 	}
-	if _, err := pkg.Label("missing"); err == nil {
-		t.Fatal("missing label defaulted")
+	if value, err := pkg.Label("missing"); err != nil || value != "[missing label: missing]" || len(pkg.Warnings()) != 1 {
+		t.Fatalf("missing label: %q, warnings=%v, error=%v", value, pkg.Warnings(), err)
 	}
 	pkg, _, err = loadPackage(context.Background(), files, Request{Name: "demo", Language: "en-US", Prefix: "/"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pkg.Label("more"); err == nil {
-		t.Fatal("regional locale fell back")
+	if value, err := pkg.Label("more"); err != nil || value != "<More>" || len(pkg.Warnings()) != 1 {
+		t.Fatalf("regional fallback: %q, warnings=%v, error=%v", value, pkg.Warnings(), err)
 	}
 	for _, value := range []string{`more = 1`, "[more]\ntext = 'nested'"} {
 		files["locales/en-US.toml"] = &fstest.MapFile{Data: []byte(value)}

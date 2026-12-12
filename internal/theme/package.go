@@ -24,6 +24,7 @@ func newPackage(request Request) Package {
 	return Package{
 		Templates: make(map[string]string), assetURLs: make(map[string]string),
 		language: request.Language, labels: make(map[string]string),
+		english: make(map[string]string), diagnostics: &labelDiagnostics{warnings: make(map[string]struct{})},
 	}
 }
 
@@ -59,12 +60,19 @@ func preparePackage(files themeFiles, request Request) (Package, []string, error
 			return pkg, warnings, fmt.Errorf("missing required templates/%s", name)
 		}
 	}
-	if data, exists := files["locales/"+request.Language+".toml"]; exists {
-		if !utf8.Valid(data) {
-			return pkg, warnings, fmt.Errorf("locale %s must be UTF-8", request.Language)
+	for _, locale := range []struct {
+		language string
+		labels   map[string]string
+	}{{request.Language, pkg.labels}, {"en", pkg.english}} {
+		data, exists := files["locales/"+locale.language+".toml"]
+		if !exists {
+			continue
 		}
-		if err := toml.Unmarshal(data, &pkg.labels); err != nil {
-			return pkg, warnings, fmt.Errorf("parse locale %s as plain-text label map: %w", request.Language, err)
+		if !utf8.Valid(data) {
+			return pkg, warnings, fmt.Errorf("locale %s must be UTF-8", locale.language)
+		}
+		if err := toml.Unmarshal(data, &locale.labels); err != nil {
+			return pkg, warnings, fmt.Errorf("parse locale %s as plain-text label map: %w", locale.language, err)
 		}
 	}
 	return pkg, warnings, nil

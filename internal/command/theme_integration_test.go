@@ -65,6 +65,27 @@ func TestThemeInstallCommandRefusesNoninteractiveNewTheme_integration(t *testing
 	}
 }
 
+func TestThemeInstallCommandReportsMissingLanguage_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := t.TempDir()
+	if err := os.WriteFile(filepath.Join(site, "cress.toml"), []byte("[site]\nlanguage = 'es'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "demo.zip")
+	if err := os.WriteFile(archive, commandThemeArchive(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
+	err := cmd.Run(context.Background(), []string{"cress", "theme", "install", archive, site})
+	if err == nil || !strings.Contains(err.Error(), "requires terminal") ||
+		!strings.Contains(stderr.String(), `language "es"; using English`) {
+		t.Fatalf("error=%v warnings=%q", err, stderr.String())
+	}
+}
+
 func TestThemeInstallCommandRefusesNoninteractiveOverwrite_integration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

@@ -81,20 +81,6 @@ func TestPrepareInstallRejectsInvalidPresentation_integration(t *testing.T) {
 			},
 			want: "missing required templates/list.gohtml",
 		},
-		{
-			name: "missing required label",
-			mutate: func(files map[string]string) {
-				files["demo/locales/en.toml"] = "not_found_title = 'Page not found'\n"
-			},
-			want: "not_found_message",
-		},
-		{
-			name: "empty required label",
-			mutate: func(files map[string]string) {
-				files["demo/locales/en.toml"] = "not_found_title = ' '\nnot_found_message = 'Missing'\n"
-			},
-			want: "not_found_title",
-		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			site := t.TempDir()
@@ -126,6 +112,37 @@ func TestPrepareInstallRejectsInvalidPresentation_integration(t *testing.T) {
 			}
 			if data, err := os.ReadFile(existing); err != nil || string(data) != "previous" {
 				t.Fatalf("invalid theme changed previous installation: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestPrepareInstallWarnsForMissingLabels_integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	files := validThemeArchive()
+	files["demo/locales/en.toml"] = "more = 'More'\nnot_found_title = 'Not found'\nnot_found_message = ''\n"
+	archive := writeThemeArchive(t, t.TempDir(), files)
+	prepared, warnings, err := PrepareInstall(context.Background(), InstallRequest{
+		Source: archive, Version: "1.2.0", Language: "es",
+	})
+	if err != nil || prepared.Name() != "demo" || len(warnings) != 3 {
+		t.Fatalf("prepared=%q warnings=%v error=%v", prepared.Name(), warnings, err)
+	}
+	joined := strings.Join(warnings, "\n")
+	if !strings.Contains(joined, "using English") || !strings.Contains(joined, "using a placeholder") {
+		t.Fatalf("missing fallback diagnostics: %s", joined)
+	}
+	for _, language := range []string{"en", "es"} {
+		t.Run("invalid "+language, func(t *testing.T) {
+			invalid := validThemeArchive()
+			invalid["demo/locales/"+language+".toml"] = "broken = ["
+			archive := writeThemeArchive(t, t.TempDir(), invalid)
+			if _, _, err := PrepareInstall(context.Background(), InstallRequest{
+				Source: archive, Version: "1.2.0", Language: "es",
+			}); err == nil {
+				t.Fatal("invalid locale accepted")
 			}
 		})
 	}

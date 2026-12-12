@@ -62,6 +62,8 @@ for every installation. If it cannot prompt, it refuses to install. When a
 local theme with the same name already exists, installation replaces its
 entire directory. Installation does not change the selected theme. A local
 theme can override a built-in theme with the same name.
+After confirmation, Cress rechecks the site language and refuses publication
+if it changed since package validation. The maintainer can retry.
 
 Installation shares the site writer lock with builds, preview attempts, and
 theme initialization. It records a replacement before moving the old

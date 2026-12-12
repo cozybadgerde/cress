@@ -84,10 +84,12 @@ func PrepareInstall(ctx context.Context, request InstallRequest) (prepared Prepa
 	if err != nil {
 		return prepared, warnings, fmt.Errorf("validate theme compatibility: %w", err)
 	}
+	pkg.CheckTranslations()
 	_, _, err = templatecheck.Parse(templatecheck.Source{
 		Name: pkg.Manifest.Name, Templates: pkg.Templates, Required: RequiredTemplateNames(),
 		Asset: pkg.AssetURL, Label: pkg.Label,
 	})
+	warnings = append(warnings, pkg.Warnings()...)
 	if err != nil {
 		return prepared, warnings, fmt.Errorf("validate theme %s templates and labels: %w", pkg.Manifest.Name, err)
 	}

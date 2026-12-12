@@ -107,13 +107,85 @@ func TestBuildInitializedTheme(t *testing.T) {
 	}
 }
 
+func TestBuildAndPreviewReportLabelFallbacks(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml":       "[site]\ntitle = 'unknown'\nhost = 'https://example.org'\nlanguage = 'es'\n[theme]\nname = 'demo'",
+		"content/index.md": "+++\ntitle = 'Home'\n+++",
+		"content/about.md": "+++\ntitle = 'About'\n+++",
+	})
+	if err := theme.Init(context.Background(), site, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"locales/en.toml":       "more = 'More'\nnot_found_title = 'Page not found'\nnot_found_message = 'Missing'\n",
+		"locales/es.toml":       "home = 'Inicio'\nnot_found_title = ' '\nempty_optional = ''\n",
+		"templates/page.gohtml": `<p>{{label "more"}} {{label .Site.Title}} {{label "empty_optional"}}</p>`,
+	} {
+		if err := os.WriteFile(filepath.Join(site, "themes", "demo", name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := generator.BuildVersion(context.Background(), site, "1.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkWarnings := func(warnings []string) {
+		t.Helper()
+		if len(warnings) != 4 {
+			t.Fatalf("fallback warnings = %v", warnings)
+		}
+		for _, key := range []string{"more", "unknown", "not_found_title", "not_found_message"} {
+			if strings.Count(strings.Join(warnings, "\n"), `label "`+key+`"`) != 1 {
+				t.Errorf("missing or repeated warning for %q: %v", key, warnings)
+			}
+		}
+	}
+	checkWarnings(result.Warnings)
+	checkPage := func(root string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(root, "index.html"))
+		if err != nil || !strings.Contains(string(data), "More [missing label: unknown]") {
+			t.Fatalf("fallback output = %s, %v", data, err)
+		}
+	}
+	checkPage(filepath.Join(site, "public"))
+	session, _, err := output.NewSession(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := session.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	result, err = generator.BuildPreview(context.Background(), generator.PreviewRequest{Version: "1.2.0", Session: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkWarnings(result.Warnings)
+	checkPage(filepath.Join(session.Directory(), "public"))
+
+	page := filepath.Join(site, "themes", "demo", "templates", "page.gohtml")
+	if err := os.WriteFile(page, []byte(`{{label .Site.Title}}{{asset "missing.css"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err = generator.BuildVersion(context.Background(), site, "1.2.0")
+	if err == nil || !strings.Contains(strings.Join(result.Warnings, "\n"), `label "unknown"`) {
+		t.Fatalf("failed build lost fallback warning: %+v, %v", result, err)
+	}
+	checkPage(filepath.Join(site, "public"))
+}
+
 func TestThemeErrorsPreserveOutput(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
 	}
 	for _, kind := range []string{
 		"missing", "manifest", "incompatible", "name", "template", "locale",
-		"missing-404-labels", "empty-404-labels", "asset", "symlink", "parent-symlink",
+		"asset", "symlink", "parent-symlink",
 	} {
 		t.Run(kind, func(t *testing.T) {
 			site := createSite(t, map[string]string{
@@ -135,18 +207,13 @@ func TestThemeErrorsPreserveOutput(t *testing.T) {
 				case "manifest":
 					write("theme.json", `{"name":null}`)
 				case "incompatible":
-					write("theme.json", `{"name":"demo","version":"1.0.0","cress":{"minimum":"1.1.0","major":1}}`)
+					write("theme.json", `{"name":"demo","version":"1.0.0","cress":{"minimum":"1.3.0","major":1}}`)
 				case "name":
 					write("theme.json", `{"name":"other","version":"1.0.0","cress":{"minimum":"1.0.0","major":1}}`)
 				case "template":
 					write("templates/list.gohtml", `{{missing}}`)
 				case "locale":
-					write("templates/page.gohtml", `{{label "more"}}`)
-					write("locales/en-US.toml", "not_found_title = 'Page not found'\nnot_found_message = 'Missing'\n")
-				case "missing-404-labels":
-					write("locales/en-US.toml", "more = 'No 404 labels'\n")
-				case "empty-404-labels":
-					write("locales/en-US.toml", "not_found_title = ' '\nnot_found_message = ''\n")
+					write("locales/en-US.toml", "not_found_title = [\n")
 				case "asset":
 					write("templates/page.gohtml", `{{asset "../theme.json"}}`)
 				case "symlink":
@@ -162,7 +229,7 @@ func TestThemeErrorsPreserveOutput(t *testing.T) {
 					}
 				}
 			}
-			if _, err := generator.BuildVersion(context.Background(), site, "1.0.0"); err == nil {
+			if _, err := generator.BuildVersion(context.Background(), site, "1.2.0"); err == nil {
 				t.Fatal("invalid local theme accepted")
 			}
 			previous, err := os.ReadFile(filepath.Join(site, "public", "keep.txt"))

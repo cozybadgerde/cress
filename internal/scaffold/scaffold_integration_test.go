@@ -27,7 +27,7 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 	for _, name := range theme.BuiltinNames() {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
-			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
+			if _, err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 				t.Fatal(err)
 			}
 			result, err := generator.Build(context.Background(), site)
@@ -104,7 +104,7 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := scaffold.Init(context.Background(), site, initOptions(name)); err == nil {
+			if _, err := scaffold.Init(context.Background(), site, initOptions(name)); err == nil {
 				t.Fatal("nonempty site overwritten")
 			}
 			after, err := os.ReadFile(filepath.Join(site, "cress.toml"))
@@ -122,7 +122,7 @@ func TestInitializedConfigOptionalExamples(t *testing.T) {
 	for _, name := range theme.BuiltinNames() {
 		t.Run(name, func(t *testing.T) {
 			site := filepath.Join(t.TempDir(), "site")
-			if err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
+			if _, err := scaffold.Init(context.Background(), site, initOptions(name)); err != nil {
 				t.Fatal(err)
 			}
 			data, err := os.ReadFile(filepath.Join(site, "cress.toml"))
@@ -191,7 +191,7 @@ func TestInitRefusesUnsafeTargetsAndCancellation(t *testing.T) {
 			if kind == "cancelled" {
 				cancel()
 			}
-			err := scaffold.Init(ctx, target, initOptions(name))
+			_, err := scaffold.Init(ctx, target, initOptions(name))
 			if err == nil || (kind == "cancelled" && !errors.Is(err, context.Canceled)) {
 				t.Fatalf("unsafe initialization accepted: %v", err)
 			}

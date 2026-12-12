@@ -100,13 +100,12 @@ compatibility declaration.
 
 ### Theme-owned labels
 
-Use the theme's plain-text label map for the configured site language,
-with exact language matching and no default-language or regional fallback.
-
-An unavailable required language or a requested missing label fails
-clearly. Do not substitute another language, an empty value, or the key
-name. Themes own their label keys; no universal catalog is required.
-A theme that requests no translated labels needs no translation file.
+Use the theme's plain-text label map for the configured site language.
+When a requested label is missing, warn and use its English value. If that
+is missing too, show a visible placeholder. Treat blank required 404 labels
+as missing, while preserving explicitly empty optional labels. Invalid
+locale files remain errors. Themes own their label keys; no universal
+catalog is required.
 
 Exact manifest fields, package layouts, label access, and prerelease or
 development-runtime semantics belong to implementation specifications.
@@ -116,16 +115,16 @@ development-runtime semantics belong to implementation specifications.
 - Good, because local customization remains complete and predictable.
 - Good, because source files stay separate from public output.
 - Good, because compatibility failures occur before rendering.
-- Good, because missing labels fail instead of silently substituting.
+- Good, because missing translations are visible without blocking a site.
 - Bad, because maintainers manage third-party packages separately.
 - Bad, because unschematized custom values rely on theme documentation.
-- Bad, because unsupported languages require matching theme labels.
+- Bad, because missing translations can produce mixed-language output.
 
 ## Confirmation
 
 When theme integration is implemented, confirm offline initialization,
 built-in and local selection, public/private boundaries, runtime
-compatibility, and explicit translation failures.
+compatibility, and warnings for translation fallbacks.
 
 ## More information
 

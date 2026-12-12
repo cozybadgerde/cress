@@ -34,50 +34,51 @@ func DefaultOptions() Options {
 }
 
 // Init creates a ready-to-build site without adopting or overwriting files.
-func Init(ctx context.Context, directory string, options Options) (initErr error) {
+func Init(ctx context.Context, directory string, options Options) (warnings []string, initErr error) {
 	if !theme.IsBuiltin(options.Theme) {
-		return fmt.Errorf("site init theme must be one of %s, got %q", strings.Join(theme.BuiltinNames(), ", "), options.Theme)
+		return nil, fmt.Errorf("site init theme must be one of %s, got %q", strings.Join(theme.BuiltinNames(), ", "), options.Theme)
 	}
 	config, err := siteConfig(options)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := theme.CheckBuiltinLanguage(ctx, options.Theme, options.Language); err != nil {
-		return err
+	warnings, err = theme.CheckBuiltinLanguage(ctx, options.Theme, options.Language)
+	if err != nil {
+		return warnings, err
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return warnings, err
 	}
 	target, err := filepath.Abs(directory)
 	if err != nil {
-		return err
+		return warnings, err
 	}
 	info, err := os.Lstat(target)
 	if errors.Is(err, fs.ErrNotExist) {
 		parent, err := filepath.EvalSymlinks(filepath.Dir(target))
 		if err != nil {
-			return fmt.Errorf("resolve existing site parent: %w", err)
+			return warnings, fmt.Errorf("resolve existing site parent: %w", err)
 		}
 		target = filepath.Join(parent, filepath.Base(target))
 		if err := os.Mkdir(target, 0o755); err != nil { // #nosec G301 -- site sources use normal directory permissions, subject to umask
-			return fmt.Errorf("create site directory: %w", err)
+			return warnings, fmt.Errorf("create site directory: %w", err)
 		}
 	} else if err != nil {
-		return err
+		return warnings, err
 	} else if !info.IsDir() {
-		return fmt.Errorf("site init target must be a real directory, not a symlink or file")
+		return warnings, fmt.Errorf("site init target must be a real directory, not a symlink or file")
 	}
 	root, err := os.OpenRoot(target)
 	if err != nil {
-		return err
+		return warnings, err
 	}
 	defer func() { initErr = errors.Join(initErr, root.Close()) }()
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		return err
+		return warnings, err
 	}
 	if len(entries) != 0 {
-		return fmt.Errorf("site init refuses nonempty directory %s; choose a new or empty target", target)
+		return warnings, fmt.Errorf("site init refuses nonempty directory %s; choose a new or empty target", target)
 	}
 	err = fs.WalkDir(sources, "site", func(source string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -113,9 +114,9 @@ func Init(ctx context.Context, directory string, options Options) (initErr error
 		return errors.Join(writeErr, file.Close())
 	})
 	if err != nil {
-		return fmt.Errorf("site initialization incomplete at %s; inspect before retrying: %w", target, err)
+		return warnings, fmt.Errorf("site initialization incomplete at %s; inspect before retrying: %w", target, err)
 	}
-	return nil
+	return warnings, nil
 }
 
 func siteConfig(options Options) ([]byte, error) {

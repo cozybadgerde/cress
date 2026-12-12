@@ -123,6 +123,21 @@ func getPage(t *testing.T, address string) (int, string) {
 	return response.StatusCode, string(data)
 }
 
+func TestPreviewReportsMissingTranslations(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "cress.toml", "[site]\nhost = 'https://example.org'\nlanguage = 'es'\n")
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nHello")
+	address, _, stderr, _ := startTestPreview(t, Options{Directory: site, Version: "1.2.0", Port: 0}, generator.BuildPreview)
+	waitFor(t, stderr, `language "es"; using English`)
+	status, body := getPage(t, address+"/")
+	if status != http.StatusOK || !strings.Contains(body, "Skip to content") {
+		t.Fatalf("preview status %d, body %s", status, body)
+	}
+}
+
 func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem and HTTP integration test")

@@ -14,7 +14,7 @@ import (
 	"github.com/cozybadgerde/cress/internal/page"
 )
 
-func TestBuiltinPackagesAndExactLabels(t *testing.T) {
+func TestBuiltinPackagesAndLabels(t *testing.T) {
 	for _, name := range BuiltinNames() {
 		source, err := fs.Sub(embedded, "builtin/"+name)
 		if err != nil {
@@ -29,8 +29,8 @@ func TestBuiltinPackagesAndExactLabels(t *testing.T) {
 			}
 			label, err := pkg.Label("skip")
 			if language == "en-US" {
-				if err == nil {
-					t.Fatal("regional language fell back")
+				if err != nil || label == "" || len(pkg.Warnings()) != 1 {
+					t.Fatalf("regional fallback: %q, warnings=%v, error=%v", label, pkg.Warnings(), err)
 				}
 			} else if err != nil || label == "" {
 				t.Fatalf("missing translation: %v", err)

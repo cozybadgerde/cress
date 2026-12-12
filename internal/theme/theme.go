@@ -10,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 )
 
 //go:embed skeleton builtin builtin/*/theme.json
@@ -37,33 +38,21 @@ func BuiltinNames() []string {
 // IsBuiltin reports which complete themes ship with the executable.
 func IsBuiltin(name string) bool { return slices.Contains(BuiltinNames(), name) }
 
-// CheckBuiltinLanguage verifies that a bundled theme has all its English label keys.
-func CheckBuiltinLanguage(ctx context.Context, name, language string) error {
+// CheckBuiltinLanguage reports fallbacks for a bundled theme's English label keys.
+func CheckBuiltinLanguage(ctx context.Context, name, language string) ([]string, error) {
 	if !IsBuiltin(name) {
-		return fmt.Errorf("unknown built-in theme %q", name)
+		return nil, fmt.Errorf("unknown built-in theme %q", name)
 	}
 	source, err := fs.Sub(embedded, "builtin/"+name)
 	if err != nil {
-		return err
-	}
-	base, _, err := loadPackage(ctx, source, Request{Name: name, Language: "en", Prefix: "/"})
-	if err != nil {
-		return err
+		return nil, err
 	}
 	selected, _, err := loadPackage(ctx, source, Request{Name: name, Language: language, Prefix: "/"})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for key := range base.labels {
-		label, err := selected.Label(key)
-		if err != nil {
-			return err
-		}
-		if strings.TrimSpace(label) == "" {
-			return fmt.Errorf("theme %s: label %q is empty for exact language %q", name, key, language)
-		}
-	}
-	return nil
+	selected.CheckTranslations()
+	return selected.Warnings(), nil
 }
 
 var requiredTemplateNames = [...]string{"page.gohtml", "landing.gohtml", "list.gohtml", "404.gohtml"}
@@ -91,12 +80,19 @@ type Asset struct {
 
 // Package contains snapshot template sources and prepared presentation helpers.
 type Package struct {
-	Manifest  Manifest
-	Templates map[string]string
-	Assets    []Asset
-	labels    map[string]string
-	language  string
-	assetURLs map[string]string
+	Manifest    Manifest
+	Templates   map[string]string
+	Assets      []Asset
+	labels      map[string]string
+	english     map[string]string
+	language    string
+	assetURLs   map[string]string
+	diagnostics *labelDiagnostics
+}
+
+type labelDiagnostics struct {
+	mu       sync.Mutex
+	warnings map[string]struct{}
 }
 
 // Skeleton loads development scaffolding, not a selectable built-in.
@@ -175,11 +171,55 @@ func (pkg Package) AssetURL(name string) (string, error) {
 	return value, nil
 }
 
-// Label returns a requested plain-text label with exact-language matching.
+// Label returns a requested plain-text label, recording any fallback.
 func (pkg Package) Label(key string) (string, error) {
+	return pkg.resolveLabel(key), nil
+}
+
+func (pkg Package) resolveLabel(key string) string {
 	value, exists := pkg.labels[key]
-	if !exists {
-		return "", fmt.Errorf("theme %s: label %q is missing for exact language %q", pkg.Manifest.Name, key, pkg.language)
+	required := key == "not_found_title" || key == "not_found_message"
+	if exists && (!required || strings.TrimSpace(value) != "") {
+		return value
 	}
-	return value, nil
+	fallback, exists := pkg.english[key]
+	if exists && (!required || strings.TrimSpace(fallback) != "") {
+		pkg.recordLabelWarning(key, "using English")
+		return fallback
+	}
+	pkg.recordLabelWarning(key, "using a placeholder")
+	return "[missing label: " + key + "]"
+}
+
+func (pkg Package) recordLabelWarning(key, fallback string) {
+	if pkg.diagnostics == nil {
+		return
+	}
+	warning := fmt.Sprintf("theme %s: label %q is missing or blank for language %q; %s",
+		pkg.Manifest.Name, key, pkg.language, fallback)
+	pkg.diagnostics.mu.Lock()
+	defer pkg.diagnostics.mu.Unlock()
+	pkg.diagnostics.warnings[warning] = struct{}{}
+}
+
+// CheckTranslations records missing translations for known English labels.
+func (pkg Package) CheckTranslations() {
+	for key := range pkg.english {
+		pkg.resolveLabel(key)
+	}
+}
+
+// Warnings returns distinct label fallback diagnostics in a stable order.
+func (pkg Package) Warnings() []string {
+	if pkg.diagnostics == nil {
+		return nil
+	}
+	pkg.diagnostics.mu.Lock()
+	defer pkg.diagnostics.mu.Unlock()
+	warnings := make([]string, 0, len(pkg.diagnostics.warnings))
+	for warning := range pkg.diagnostics.warnings {
+		warnings = append(warnings, warning)
+	}
+	slices.Sort(warnings)
+	return warnings
 }

@@ -114,6 +114,7 @@ func generate(ctx context.Context, request buildRequest) (result Result, buildEr
 	if err != nil {
 		return result, err
 	}
+	defer func() { result.Warnings = append(result.Warnings, pkg.Warnings()...) }()
 	renderer, err := render.NewPackageRenderer(pkg)
 	if err != nil {
 		return result, err

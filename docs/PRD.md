@@ -318,9 +318,8 @@ fallbacks. Fonts come from the site project, not a remote service. Keep brand
 identity distinct from theme-specific presentation. Themes document the
 custom settings they consume.
 
-Theme labels follow the configured site language. Missing requested labels
-or unavailable translations fail clearly rather than produce silent or
-mixed-language substitutions.
+Theme labels use the configured site language when available. Missing
+translations produce warnings and use English labels or visible placeholders.
 
 Reject incompatible themes before rendering, with actionable diagnostics.
 Only designated public theme assets appear in generated output.
@@ -570,8 +569,8 @@ warning.
     and leaves untagged or unrecognized code languages plain.
 17. Metadata uses documented site defaults and explicit page overrides,
     without directory-level inheritance of metadata or page behavior.
-18. Themes preserve required page-type behavior and the configured language.
-    Missing rendering support or requested translations fail clearly.
+18. Themes preserve required page-type behavior. Missing rendering support
+    fails clearly; missing translations produce warnings and visible fallbacks.
 19. Publisher-authored raw HTML renders without sanitization in builds and
     previews. HTML examples remain literal, ordinary values stay escaped,
     and generation neither executes embedded code nor fetches resources
@@ -597,8 +596,8 @@ warning.
 24. Pages carry link-preview metadata, and configured profile details
     appear as structured data. Both use the public origin and follow the
     documented site defaults and page overrides.
-25. Every shipped theme generates a `404.html` page in the site language
-    with its `404.gohtml` template and translated labels.
+25. Every shipped theme generates a `404.html` page with its `404.gohtml`
+    template and labels, using the configured language where available.
 26. Long list pages split into numbered pages with links between them, and
     each list page publishes an Atom feed of its newest dated entries.
 

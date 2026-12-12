@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -83,16 +84,16 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 		Source: command.Args().First(), Version: command.Root().Version,
 		Language: config.Site.Language, Transport: deps.ThemeInstallTransport,
 	})
-	if err != nil {
-		return err
-	}
-	if err := reportThemeWarnings(command.Root().ErrWriter, warnings); err != nil {
-		return err
+	if reportErr := reportThemeWarnings(command.Root().ErrWriter, warnings); reportErr != nil || err != nil {
+		return errors.Join(err, reportErr)
 	}
 	if err := theme.Install(ctx, prepared, theme.InstallOptions{
 		Site: directory,
 		Confirm: func(destination string, existing bool) (bool, error) {
-			return promptThemeInstall(deps.Input, command.Root().Writer, destination, existing)
+			site := filepath.Dir(filepath.Dir(destination))
+			return confirmThemeInstall(ctx, site, config.Site.Language, func() (bool, error) {
+				return promptThemeInstall(deps.Input, command.Root().Writer, destination, existing)
+			})
 		},
 	}); err != nil {
 		return err
@@ -100,6 +101,29 @@ func installTheme(ctx context.Context, command *cli.Command, deps Deps) error {
 	if _, err := fmt.Fprintf(command.Root().Writer, "Installed theme %s in themes/%s/.\n",
 		prepared.Name(), prepared.Name()); err != nil {
 		return fmt.Errorf("report theme installation: %w", err)
+	}
+	return nil
+}
+
+func confirmThemeInstall(ctx context.Context, site, expected string, confirm func() (bool, error)) (bool, error) {
+	confirmed, err := confirm()
+	if err != nil || !confirmed {
+		return confirmed, err
+	}
+	if err := checkInstallLanguage(ctx, site, expected); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func checkInstallLanguage(ctx context.Context, site, expected string) error {
+	config, _, err := content.LoadConfig(ctx, site)
+	if err != nil {
+		return fmt.Errorf("recheck site configuration before theme installation: %w", err)
+	}
+	if config.Site.Language != expected {
+		return fmt.Errorf("site language changed from %q to %q during theme installation; retry",
+			expected, config.Site.Language)
 	}
 	return nil
 }

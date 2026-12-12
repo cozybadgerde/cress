@@ -156,6 +156,29 @@ func TestSiteInitOptions(t *testing.T) {
 	}
 }
 
+func TestSiteInitUnsupportedLanguageWarns(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := filepath.Join(t.TempDir(), "site")
+	var stdout, stderr bytes.Buffer
+	cmd := command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
+	if err := cmd.Run(context.Background(), []string{"cress", "site", "init", "--language", "es", site}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr.String(), `language "es"; using English`) {
+		t.Fatalf("missing warning: %s", stderr.String())
+	}
+	cmd = command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
+	if err := cmd.Run(context.Background(), []string{"cress", "site", "build", site}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(site, "public", "index.html"))
+	if err != nil || !strings.Contains(string(data), `<html lang="es">`) {
+		t.Fatalf("initialized site output: %v", err)
+	}
+}
+
 func TestSiteInitInvalidOptionsLeaveTargetUntouched(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
@@ -164,7 +187,6 @@ func TestSiteInitInvalidOptionsLeaveTargetUntouched(t *testing.T) {
 		{"--title", " "},
 		{"--theme", "unknown"},
 		{"--language", "bad_tag"},
-		{"--language", "en-US"},
 		{"--host", ""},
 		{"--host", "https://example.org/path"},
 		{"--path", "/../"},
