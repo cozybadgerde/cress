@@ -47,10 +47,7 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 		return fmt.Errorf("open theme initialization site: %w", err)
 	}
 	defer func() { initErr = errors.Join(initErr, root.Close()) }()
-	if err := ensureThemeDirectory(root, "themes"); err != nil {
-		return err
-	}
-	if err := recoverInstall(root); err != nil {
+	if err := ensureThemeDirectory(root); err != nil {
 		return err
 	}
 	destination := themePath(name)
@@ -100,6 +97,23 @@ func Init(ctx context.Context, site, name string) (initErr error) {
 	})
 	if err != nil {
 		return fmt.Errorf("theme initialization incomplete at %s; inspect before retrying: %w", destination, err)
+	}
+	return nil
+}
+
+func ensureThemeDirectory(root *os.Root) error {
+	info, err := root.Lstat(themesDirectory)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := root.Mkdir(themesDirectory, directoryMode); err != nil {
+			return fmt.Errorf("create themes directory: %w", err)
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect themes: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("themes must be a real directory, not a symlink or file")
 	}
 	return nil
 }

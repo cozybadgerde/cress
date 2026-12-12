@@ -21,8 +21,7 @@ schema policy or template execution mechanics.
 
 ## Decision drivers
 
-- Build from built-in or local packages without downloading them during
-  generation.
+- Build from complete built-in or local packages without downloads.
 - Support local customization without implicit file merging.
 - Keep ordinary brand settings separate from expert customizations.
 - Publish only designated public assets.
@@ -82,9 +81,8 @@ Use a built-in theme only when the local package is absent. Invalid,
 incompatible, incomplete, or unreadable local packages fail without
 fallback. A lookup error is not evidence of absence.
 
-An explicit theme installation may replace an existing local theme only
-after interactive confirmation. Cress never replaces a local theme
-automatically.
+Maintainers obtain and update local packages separately. Cress does not
+download them or update them with built-in theme releases.
 
 ### Runtime compatibility
 

@@ -6,9 +6,9 @@ decision rationale.
 ## System context
 
 Cress is a single executable. Generation uses local inputs and embedded
-themes, so builds and previews work without network access. The explicit
-release check may contact GitHub, and `cress theme install` may fetch a theme
-archive over HTTPS. Deployment and hosting stay outside Cress.
+themes, so builds and previews work without network access. Only the explicit
+release check may contact GitHub. Theme downloads, deployment, and hosting
+stay outside Cress.
 
 ```text
                  site project
@@ -18,9 +18,6 @@ archive over HTTPS. Deployment and hosting stay outside Cress.
   maintainer --> cress executable --> deployable output --> external deployment
                  (built-in themes,
                   skeleton embedded)
-                       ^
-                       | explicit theme install only
-                 HTTPS theme archive
                        |
                        v
                private preview output --> local browser
@@ -129,17 +126,8 @@ A separate private site-lock owner holds an OS `flock` on the persistent
 `.cress/writer.lock` file. Normal builds retain that lock with their writer;
 preview attempts retain it separately while writing to their session target.
 Canonical site aliases share that inode.
-Theme initialization and installation take the same lock without preparing
-generated output. Builds, preview attempts, theme initialization, and
-installation recover verified interrupted theme replacements before using or
-changing themes. Exported theme recovery requires an `output.LockedSite`,
-which only the held site lock or its writer provides, so it cannot run
-without the lock and never takes it twice. Installation records directory
-identities and content digests before replacement. Once the new theme and
-old backup are verified, an atomic record update commits the replacement.
-Recovery restores the old theme before commit, or retains the new theme and
-removes a verified backup after commit. Ambiguous or partly removed backup
-evidence is preserved.
+Theme initialization takes the same lock without preparing generated output,
+so builds never read a partly created theme.
 A private versioned record pairs the current output token with
 `public/.cress-output.json`; the marker's path is reserved by the collision
 checker. New and empty destinations need no previous ownership token.
@@ -227,7 +215,7 @@ watcher and server before verified session cleanup.
 | Recovery | Restore verified output or stop with guidance. Never guess destructive repairs. | [ADR 0010](adr/0010-staged-output-and-ownership.md) |
 | Drafts | Draft visibility is per build or session and never leaks into deployable output. | [ADR 0010](adr/0010-staged-output-and-ownership.md) |
 | Themes | Templates are trusted, not sandboxed. Helpers expose no filesystem, network, environment, or shell access. | [ADR 0008](adr/0008-rendering-and-template-trust-boundary.md) |
-| Theme installation | Only an explicit install command fetches HTTPS ZIP archives. Builds and previews remain offline. | [ADR 0023](adr/0023-external-theme-distribution.md) |
+| Theme installation | Maintainers download and extract themes outside Cress. Cress never fetches or replaces local themes. | [ADR 0027](adr/0027-manual-theme-installation.md) |
 | Authored content | Markdown and raw HTML are trusted and not sanitized. Authored HTML URLs pass through unchanged. | [ADR 0015](adr/0015-trusted-markdown-and-raw-html.md) |
 | Publication | Only page output, generated metadata, assets, and designated public theme assets are published. | [ADR 0003](adr/0003-content-tree-and-routes.md) |
 

@@ -12,55 +12,6 @@ import (
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
-func TestBuildAndPreviewRefuseAmbiguousThemeRecovery(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping filesystem integration test")
-	}
-	site := createSite(t, map[string]string{
-		"content/index.md": "+++\ntitle = 'Home'\n+++\nPrevious",
-	})
-	if _, err := generator.Build(context.Background(), site); err != nil {
-		t.Fatal(err)
-	}
-	previous, err := os.ReadFile(filepath.Join(site, "public", "index.html"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, _, err := output.NewSession(context.Background(), site)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := session.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	if _, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{Version: "dev", Session: session}); err != nil {
-		t.Fatal(err)
-	}
-	record := filepath.Join(site, "themes", ".cress-install-transaction.json")
-	if err := os.MkdirAll(filepath.Dir(record), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(record, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := generator.Build(context.Background(), site); err == nil || !strings.Contains(err.Error(), "evidence preserved") {
-		t.Fatalf("build with ambiguous theme transaction returned %v", err)
-	}
-	result, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{Version: "dev", Session: session})
-	if err == nil || !strings.Contains(err.Error(), "evidence preserved") || result.Token == "" {
-		t.Fatalf("preview with ambiguous theme transaction returned %+v, %v", result, err)
-	}
-	current, err := os.ReadFile(filepath.Join(site, "public", "index.html"))
-	if err != nil || string(current) != string(previous) {
-		t.Fatalf("failed recovery changed previous output: %v", err)
-	}
-	if data, err := os.ReadFile(record); err != nil || string(data) != "{" {
-		t.Fatalf("recovery evidence changed: %q, %v", data, err)
-	}
-}
-
 func TestBuildInitializedTheme(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

@@ -25,7 +25,6 @@ func TestCommands(t *testing.T) {
 		{name: "theme", args: []string{"theme"}, want: "Manage and develop themes"},
 		{name: "theme help", args: []string{"theme", "--help"}, want: "list"},
 		{name: "theme list help", args: []string{"theme", "list", "--help"}, want: "[site-directory]"},
-		{name: "theme install help", args: []string{"theme", "install", "--help"}, want: "<HTTPS-URL-or-path>"},
 		{name: "build help", args: []string{"site", "build", "--help"}, want: "[directory]"},
 		{name: "preview help", args: []string{"site", "preview", "--help"}, want: "--drafts"},
 		{name: "preview snippet flag help", args: []string{"site", "preview", "--help"}, want: "--include-snippets"},

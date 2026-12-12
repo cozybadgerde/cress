@@ -88,9 +88,6 @@ type buildRequest struct {
 
 func generate(ctx context.Context, request buildRequest) (result Result, buildErr error) {
 	site := request.site
-	if err := theme.RecoverInstall(request.writer.Site()); err != nil {
-		return result, err
-	}
 	config, warnings, err := content.LoadConfig(ctx, site)
 	result.Warnings = warnings
 	if err != nil {

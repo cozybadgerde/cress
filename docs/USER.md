@@ -355,44 +355,47 @@ site. The command marks the selected theme and any local theme that overrides
 a built-in name. It lists names only; it does not check whether a local
 theme can build.
 
-Install a ZIP archive from a local path or an HTTPS URL with
-`cress theme install <URL-or-path> [site-directory]`. The site directory
-defaults to the current directory. Cress validates the package and its Cress
-compatibility before installation. Cress shows the full destination path and
-asks for confirmation for every installation. If a local theme already exists,
-installation replaces its entire directory. Cress refuses to install when it
-cannot prompt. Installation does not select the theme; change `[theme] name`
-in `cress.toml` to use it.
-Archives are limited to 64 MiB, 4,096 entries, and 64 MiB of expanded
-content. If the site language changes during installation, Cress stops
-without replacing the theme. Run the command again with the new language.
+Missing theme labels warn during site initialization, build, and preview.
+Cress uses the English label when available, or a visible placeholder
+otherwise. Check the warnings and add translations before publishing if the
+fallback is unsuitable.
 
-Missing theme labels warn during installation, site initialization, build,
-and preview. Cress uses the English label when available, or a visible
-placeholder otherwise. Check the warnings and add translations before
-publishing if the fallback is unsuitable.
+Builds, preview attempts, and theme initialization share a site lock. Theme
+initialization fails if another of these operations holds it; retry after
+that operation finishes.
 
-Builds, preview attempts, theme initialization, and installations share a site
-lock. Theme initialization and installation fail if another writer holds it;
-retry after that operation finishes. If replacement is interrupted before
-Cress commits the verified new theme, the next of these operations restores
-the previous theme when it can verify the transaction. After commit, recovery
-keeps the new theme and removes the verified old backup. If recovery is
-ambiguous or cleanup was interrupted partway through, Cress preserves the
-remaining files and reports where to inspect them. Do not delete the recovery
-evidence until you have identified and saved the theme you want to keep. Once
-the chosen theme is in `themes/<name>/` and any other data is safely copied,
-move the reported transaction records out of `themes/` and retry.
+### Installing a theme
 
 Cozy Badger maintains more themes in
 [cress-themes](https://github.com/cozybadgerde/cress-themes). Its
-[themes document](https://github.com/cozybadgerde/cress-themes/blob/trunk/docs/themes.md)
-shows the collection. Verify downloaded archives separately before
-installation. If the publisher provides a SHA-256 checksum, compare it with
-the archive using `shasum -a 256 theme.zip`. A matching checksum confirms the
-download matches that published digest; it does not make the theme safe.
-Themes are trusted code, so review any theme before you use it. Builds and
-previews do not download themes and remain offline.
+[releases](https://github.com/cozybadgerde/cress-themes/releases) publish one
+ZIP archive per theme and a `checksums.txt` file. Cress does not download
+themes. Install one by hand from your site directory. This example installs
+Fern:
+
+```bash
+curl -fLO https://github.com/cozybadgerde/cress-themes/releases/latest/download/fern.zip
+curl -fLO https://github.com/cozybadgerde/cress-themes/releases/latest/download/checksums.txt
+grep ' ./fern.zip$' checksums.txt | shasum -a 256 -c
+rm -rf themes/fern
+mkdir -p themes
+unzip -q fern.zip -d themes
+rm fern.zip checksums.txt
+```
+
+Stop if the checksum check fails. A matching checksum confirms the download
+matches the published digest; it does not make the theme safe. Themes are
+trusted code, so review any theme before you use it.
+
+`rm -rf themes/fern` removes an older copy so its files don't mix with the
+new version. Copy any changes you made to that theme first. If another
+publisher's archive has no top-level theme folder, extract it with
+`unzip -q theme.zip -d themes/<name>` instead.
+
+Installing a theme doesn't select it. Set `[theme] name` in `cress.toml`,
+then run `cress theme list` and `cress site build`. The build reports an
+incomplete or incompatible theme. A local theme with a built-in name
+replaces that built-in theme.
 
 ## Organizing your pages
 

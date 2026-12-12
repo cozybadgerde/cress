@@ -29,7 +29,6 @@ type Deps struct {
 	Output                io.Writer
 	Errors                io.Writer
 	VersionCheckTransport http.RoundTripper
-	ThemeInstallTransport http.RoundTripper
 }
 
 // NewCommand creates the scope-first Cress CLI.
@@ -107,13 +106,6 @@ func NewCommand(deps Deps) *cli.Command {
 					{
 						Name: "list", Usage: "List built-in and local themes",
 						ArgsUsage: "[site-directory]", Action: listThemes,
-					},
-					{
-						Name: "install", Usage: "Install a theme from a local ZIP or HTTPS URL",
-						ArgsUsage: "<HTTPS-URL-or-path> [site-directory]",
-						Action: func(ctx context.Context, command *cli.Command) error {
-							return installTheme(ctx, command, deps)
-						},
 					},
 				},
 			},

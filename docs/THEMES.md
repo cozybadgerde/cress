@@ -137,9 +137,9 @@ supported language. Cress treats blank values for these two labels as missing.
 The configured locale and the English locale, when present, must both be
 valid TOML maps of plain-text labels.
 
-Installation checks the required 404 labels and English locale keys. Build
-and preview also check labels requested while rendering, including dynamic
-keys.
+Site initialization checks a built-in theme's English locale keys. Build and
+preview check the labels requested while rendering, including the required 404
+labels and dynamic keys.
 
 Templates cannot read files, access the network, inspect environment
 variables, or run commands.
@@ -300,7 +300,9 @@ back to English or a placeholder, so the resulting site may mix languages.
 
 ## Sharing your theme
 
-Others install your theme by copying it to `themes/<name>/` in their site.
+Others install your theme by extracting or copying it to `themes/<name>/` in
+their site. If you publish a ZIP archive, put the theme in a single top-level
+folder named after the theme and publish a SHA-256 checksum.
 Before sharing:
 
 - Test every page type and the content tour, with and without images.

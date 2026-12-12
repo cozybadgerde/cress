@@ -16,7 +16,6 @@ import (
 type Writer struct {
 	root      *os.Root
 	lock      *siteLock
-	site      LockedSite
 	state     state
 	rename    func(string, string) error
 	removeAll func(string) error
@@ -38,7 +37,6 @@ func Acquire(ctx context.Context, site string) (_ *Writer, acquireErr error) {
 	}
 	writer := newWriter(root)
 	writer.lock = lock
-	writer.site = LockedSite{path: lock.site}
 	defer func() {
 		if acquireErr != nil {
 			acquireErr = errors.Join(acquireErr, writer.Close())
@@ -49,9 +47,6 @@ func Acquire(ctx context.Context, site string) (_ *Writer, acquireErr error) {
 	}
 	return writer, nil
 }
-
-// Site returns the locked site while a build or preview attempt holds its lock.
-func (writer *Writer) Site() LockedSite { return writer.site }
 
 func ensurePrivate(root *os.Root, name string) error {
 	info, err := root.Lstat(name)

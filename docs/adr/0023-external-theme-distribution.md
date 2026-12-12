@@ -2,6 +2,10 @@
 
 Status: accepted.
 
+The installation command is superseded by
+[ADR 0027](0027-manual-theme-installation.md). The `theme list` decision
+remains unchanged.
+
 Date: 2026-12-11.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.

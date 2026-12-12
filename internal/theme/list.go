@@ -10,11 +10,6 @@ import (
 	"strings"
 )
 
-const (
-	installStagePrefix  = ".cress-install-"
-	installBackupPrefix = ".cress-backup-"
-)
-
 // Available describes a theme directory or a theme embedded in Cress.
 type Available struct {
 	Name    string
@@ -58,7 +53,7 @@ func List(ctx context.Context, site string) (themes []Available, listErr error) 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !entry.IsDir() || isInstallDirectory(entry.Name()) {
+		if !entry.IsDir() {
 			continue
 		}
 		available, exists := names[entry.Name()]
@@ -80,17 +75,4 @@ func sortedAvailable(names map[string]*Available) []Available {
 		return strings.Compare(first.Name, second.Name)
 	})
 	return result
-}
-
-func isInstallDirectory(name string) bool {
-	return strings.HasPrefix(name, installStagePrefix) ||
-		strings.HasPrefix(name, installBackupPrefix)
-}
-
-func installStagePath(token string) string {
-	return themePath(installStagePrefix + token)
-}
-
-func installBackupPath(token string) string {
-	return themePath(installBackupPrefix + token)
 }
