@@ -60,24 +60,45 @@ func NewSession(ctx context.Context, site string) (created *Session, warnings []
 		return nil, nil, err
 	}
 	defer func() { sessionErr = errors.Join(sessionErr, lock.Close()) }()
-	base, err := os.OpenRoot(os.TempDir())
-	if err != nil {
-		return nil, nil, fmt.Errorf("open temporary storage: %w", err)
-	}
-	defer func() { sessionErr = errors.Join(sessionErr, base.Close()) }()
-	hash := sha256.Sum256([]byte(site))
-	registryName := fmt.Sprintf("cress-preview-%d-%x", os.Getuid(), hash)
-	if err := ensurePrivate(base, registryName); err != nil {
-		return nil, nil, err
-	}
-	registry, err := base.OpenRoot(registryName)
+	registry, err := openSessionRegistry(site)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer func() { sessionErr = errors.Join(sessionErr, registry.Close()) }()
+	warnings, err = reclaimSessions(registry, site)
+	if err != nil {
+		return nil, warnings, err
+	}
+	created, err = createSession(registry, site)
+	return created, warnings, err
+}
+
+func openSessionRegistry(site string) (*os.Root, error) {
+	base, err := os.OpenRoot(os.TempDir())
+	if err != nil {
+		return nil, fmt.Errorf("open temporary storage: %w", err)
+	}
+	hash := sha256.Sum256([]byte(site))
+	registryName := fmt.Sprintf("cress-preview-%d-%x", os.Getuid(), hash)
+	if err := ensurePrivate(base, registryName); err != nil {
+		return nil, errors.Join(err, base.Close())
+	}
+	registry, err := base.OpenRoot(registryName)
+	if err != nil {
+		return nil, errors.Join(err, base.Close())
+	}
+	if err := base.Close(); err != nil {
+		return nil, errors.Join(err, registry.Close())
+	}
+	return registry, nil
+}
+
+// reclaimSessions removes inactive sessions for site and preserves anything
+// it cannot verify, reporting it as a warning.
+func reclaimSessions(registry *os.Root, site string) (warnings []string, reclaimErr error) {
 	entries, err := fs.ReadDir(registry.FS(), ".")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	for _, entry := range entries {
 		candidate, err := openSession(registry, entry.Name(), site)
@@ -91,29 +112,33 @@ func NewSession(ctx context.Context, site string) (created *Session, warnings []
 		cleanupErr := candidate.remove()
 		closeErr := candidate.lease.Close()
 		if err := errors.Join(cleanupErr, closeErr); err != nil {
-			return nil, warnings, fmt.Errorf("reclaim inactive preview %s: %w", candidate.directory, err)
+			return warnings, fmt.Errorf("reclaim inactive preview %s: %w", candidate.directory, err)
 		}
 	}
+	return warnings, nil
+}
+
+func createSession(registry *os.Root, site string) (created *Session, createErr error) {
 	token := make([]byte, tokenBytes)
 	if _, err := rand.Read(token); err != nil {
-		return nil, warnings, err
+		return nil, err
 	}
 	name := sessionPrefix + hex.EncodeToString(token)
 	if err := registry.Mkdir(name, privateMode); err != nil {
-		return nil, warnings, err
+		return nil, err
 	}
 	session := &Session{directory: filepath.Join(registry.Name(), name), site: site, token: hex.EncodeToString(token)}
 	root, err := registry.OpenRoot(name)
 	if err != nil {
-		return nil, warnings, fmt.Errorf("open new preview session %s: %w", session.directory, err)
+		return nil, fmt.Errorf("open new preview session %s: %w", session.directory, err)
 	}
-	defer func() { sessionErr = errors.Join(sessionErr, root.Close()) }()
+	defer func() { createErr = errors.Join(createErr, root.Close()) }()
 	data, err := json.Marshal(sessionIdentity{Version: stateVersion, Site: site, Token: session.token})
 	if err != nil {
-		return nil, warnings, err
+		return nil, err
 	}
 	if err := root.WriteFile(sessionRecord, data, privateFileMode); err != nil {
-		return nil, warnings, fmt.Errorf("record preview session (preserved %s): %w", session.directory, err)
+		return nil, fmt.Errorf("record preview session (preserved %s): %w", session.directory, err)
 	}
 	session.lease, err = root.OpenFile(sessionLock, os.O_CREATE|os.O_EXCL|os.O_RDWR, privateFileMode)
 	if err == nil {
@@ -123,9 +148,9 @@ func NewSession(ctx context.Context, site string) (created *Session, warnings []
 		if session.lease != nil {
 			err = errors.Join(err, session.lease.Close())
 		}
-		return nil, warnings, fmt.Errorf("lock new preview session (preserved %s): %w", session.directory, err)
+		return nil, fmt.Errorf("lock new preview session (preserved %s): %w", session.directory, err)
 	}
-	return session, warnings, nil
+	return session, nil
 }
 
 func openSession(registry *os.Root, name, site string) (opened *Session, openErr error) {
