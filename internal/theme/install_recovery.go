@@ -61,85 +61,165 @@ func RecoverInstall(site string) (recoverErr error) {
 	return recoverInstall(root)
 }
 
+// recoveryState is the transaction evidence found in themes/.
+type recoveryState struct {
+	record  installRecord
+	next    installRecord
+	hasNext bool
+	current installIdentity
+	stage   installIdentity
+	backup  installIdentity
+}
+
+type recoveryRestore int
+
+const (
+	keepCurrentTheme recoveryRestore = iota
+	restoreBackupTheme
+	replaceWithBackupTheme
+)
+
+// recoveryPlan lists verified actions; recoverInstall applies them in field order.
+type recoveryPlan struct {
+	removeNext   bool
+	committed    bool
+	removeBackup bool
+	restore      recoveryRestore
+	removeStage  bool
+}
+
 func recoverInstall(root *os.Root) error {
+	state, found, err := readRecoveryState(root)
+	if err != nil {
+		return installGuidance(err)
+	}
+	if !found {
+		return nil
+	}
+	plan, err := classifyRecovery(state)
+	if err != nil {
+		return installGuidance(err)
+	}
+	if err := applyRecovery(root, state.record, plan); err != nil {
+		return installGuidance(err)
+	}
+	return nil
+}
+
+func readRecoveryState(root *os.Root) (recoveryState, bool, error) {
 	record, err := readInstallRecord(root, installRecordPath)
 	next, nextErr := readInstallRecord(root, nextInstallRecordPath)
 	if errors.Is(err, fs.ErrNotExist) && errors.Is(nextErr, fs.ErrNotExist) {
-		return nil
+		return recoveryState{}, false, nil
 	}
 	if err != nil {
-		return installGuidance(err)
+		return recoveryState{}, false, err
 	}
 	if nextErr != nil && !errors.Is(nextErr, fs.ErrNotExist) {
-		return installGuidance(nextErr)
+		return recoveryState{}, false, nextErr
 	}
-	destination := path.Join("themes", record.Name)
-	current, err := inspectInstallIdentity(root, destination)
-	if err != nil {
-		return installGuidance(err)
+	state := recoveryState{record: record, next: next, hasNext: nextErr == nil}
+	for _, target := range []struct {
+		name     string
+		identity *installIdentity
+	}{
+		{path.Join("themes", record.Name), &state.current},
+		{record.Stage, &state.stage},
+		{record.Backup, &state.backup},
+	} {
+		if *target.identity, err = inspectInstallIdentity(root, target.name); err != nil {
+			return recoveryState{}, false, err
+		}
 	}
-	stage, err := inspectInstallIdentity(root, record.Stage)
-	if err != nil {
-		return installGuidance(err)
-	}
-	backup, err := inspectInstallIdentity(root, record.Backup)
-	if err != nil {
-		return installGuidance(err)
-	}
+	return state, true, nil
+}
+
+// classifyRecovery accepts only states left by a known interruption point.
+func classifyRecovery(state recoveryState) (recoveryPlan, error) {
+	record, current, stage, backup := state.record, state.current, state.stage, state.backup
 	empty := installIdentity{}
 	if stage != empty && stage != record.Replacement || backup != empty && backup != record.Previous {
-		return installGuidance(fmt.Errorf("theme transaction directory identity changed"))
+		return recoveryPlan{}, errors.New("theme transaction directory identity changed")
 	}
-	if nextErr == nil {
-		prepared := next
-		prepared.Version = installRecordVersion
-		prepared.Phase = ""
-		if record.Version != installRecordVersion || next.Phase != installPhaseCommitted || prepared != record ||
-			current != record.Replacement || stage != empty || backup != record.Previous {
-			return installGuidance(fmt.Errorf("ambiguous next theme transaction record"))
-		}
-		if err := root.Remove(nextInstallRecordPath); err != nil {
-			return installGuidance(fmt.Errorf("remove verified next theme transaction record: %w", err))
-		}
+	if state.hasNext && !pendingCommitVerified(state) {
+		return recoveryPlan{}, errors.New("ambiguous next theme transaction record")
 	}
+	plan := recoveryPlan{removeNext: state.hasNext}
 	if record.Phase == installPhaseCommitted {
 		if current != record.Replacement || stage != empty {
-			return installGuidance(fmt.Errorf("ambiguous committed theme transaction"))
+			return recoveryPlan{}, errors.New("ambiguous committed theme transaction")
 		}
-		if backup != empty {
-			if err := root.RemoveAll(record.Backup); err != nil {
-				return installGuidance(fmt.Errorf("remove verified previous theme backup: %w", err))
-			}
-		}
-		if err := root.Remove(installRecordPath); err != nil {
-			return installGuidance(fmt.Errorf("remove committed theme transaction record: %w", err))
-		}
-		return nil
+		plan.committed = true
+		plan.removeBackup = backup != empty
+		return plan, nil
 	}
 	switch {
 	case current == record.Previous && backup == empty:
+		plan.restore = keepCurrentTheme
 	case current == empty && backup == record.Previous:
-		if err := renameInstallDirectory(root, record.Backup, destination); err != nil {
-			return installGuidance(fmt.Errorf("restore previous theme: %w", err))
-		}
+		plan.restore = restoreBackupTheme
 	case current == record.Replacement && backup == record.Previous && stage == empty:
-		if err := renameInstallDirectory(root, destination, record.Stage); err != nil {
-			return installGuidance(fmt.Errorf("move interrupted replacement aside: %w", err))
-		}
-		if err := renameInstallDirectory(root, record.Backup, destination); err != nil {
-			return installGuidance(fmt.Errorf("restore previous theme: %w", err))
-		}
-		stage = record.Replacement
+		plan.restore = replaceWithBackupTheme
 	default:
-		return installGuidance(fmt.Errorf("ambiguous theme transaction"))
+		return recoveryPlan{}, errors.New("ambiguous theme transaction")
 	}
-	if stage != empty {
+	plan.removeStage = stage != empty || plan.restore == replaceWithBackupTheme
+	return plan, nil
+}
+
+// pendingCommitVerified reports whether the next record only commits the
+// current record and the replacement is in place.
+func pendingCommitVerified(state recoveryState) bool {
+	prepared := state.next
+	prepared.Version = installRecordVersion
+	prepared.Phase = ""
+	return state.record.Version == installRecordVersion && state.next.Phase == installPhaseCommitted &&
+		prepared == state.record && state.current == state.record.Replacement &&
+		state.stage == installIdentity{} && state.backup == state.record.Previous
+}
+
+func applyRecovery(root *os.Root, record installRecord, plan recoveryPlan) error {
+	if plan.removeNext {
+		if err := root.Remove(nextInstallRecordPath); err != nil {
+			return fmt.Errorf("remove verified next theme transaction record: %w", err)
+		}
+	}
+	if plan.committed {
+		if plan.removeBackup {
+			if err := root.RemoveAll(record.Backup); err != nil {
+				return fmt.Errorf("remove verified previous theme backup: %w", err)
+			}
+		}
+		if err := root.Remove(installRecordPath); err != nil {
+			return fmt.Errorf("remove committed theme transaction record: %w", err)
+		}
+		return nil
+	}
+	if err := restoreRecoveredTheme(root, record, plan.restore); err != nil {
+		return err
+	}
+	if plan.removeStage {
 		if err := root.RemoveAll(record.Stage); err != nil {
-			return installGuidance(fmt.Errorf("remove verified theme stage: %w", err))
+			return fmt.Errorf("remove verified theme stage: %w", err)
 		}
 	}
 	if err := root.Remove(installRecordPath); err != nil {
-		return installGuidance(fmt.Errorf("remove theme transaction record: %w", err))
+		return fmt.Errorf("remove theme transaction record: %w", err)
+	}
+	return nil
+}
+
+func restoreRecoveredTheme(root *os.Root, record installRecord, restore recoveryRestore) error {
+	destination := path.Join("themes", record.Name)
+	if restore == replaceWithBackupTheme {
+		if err := renameInstallDirectory(root, destination, record.Stage); err != nil {
+			return fmt.Errorf("move interrupted replacement aside: %w", err)
+		}
+	}
+	if restore == restoreBackupTheme || restore == replaceWithBackupTheme {
+		if err := renameInstallDirectory(root, record.Backup, destination); err != nil {
+			return fmt.Errorf("restore previous theme: %w", err)
+		}
 	}
 	return nil
 }
