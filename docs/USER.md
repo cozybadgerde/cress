@@ -480,3 +480,7 @@ cress site preview --help
 
 Site commands use the current folder unless you pass another one, as in
 `cress site build my-site`.
+
+`cress --help` and `cress version` also link to the project, the
+[theme collection](https://github.com/cozybadgerde/cress-themes), and
+[issue reporting](https://github.com/cozybadgerde/cress/issues).

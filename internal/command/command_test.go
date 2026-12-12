@@ -20,6 +20,8 @@ func TestCommands(t *testing.T) {
 	}{
 		{name: "root", want: "site"},
 		{name: "root help", args: []string{"--help"}, want: "theme"},
+		{name: "root help links", args: []string{"--help"}, want: "LEARN MORE:\n   Project        https://github.com/cozybadgerde/cress\n"},
+		{name: "bare root help links", args: []string{}, want: "More themes    https://github.com/cozybadgerde/cress-themes"},
 		{name: "version", args: []string{"--version"}, want: "cress version test-version"},
 		{name: "site", args: []string{"site"}, want: "build"},
 		{name: "site help", args: []string{"site", "--help"}, want: "build"},

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/urfave/cli/v3"
 	"golang.org/x/mod/semver"
 
 	"github.com/cozybadgerde/cress/internal/console"
@@ -11,6 +12,8 @@ import (
 
 const (
 	repositoryURL  = "https://github.com/cozybadgerde/cress"
+	themesURL      = "https://github.com/cozybadgerde/cress-themes"
+	issuesURL      = repositoryURL + "/issues"
 	defaultDocsRef = "trunk"
 	userGuide      = "docs/USER.md"
 	themeGuide     = "docs/THEMES.md"
@@ -27,6 +30,15 @@ func docURL(version, document string) string {
 	}
 	return repositoryURL + "/blob/" + ref + "/" + document
 }
+
+// projectLinks lists where to learn more, aligned for help and version output.
+const projectLinks = `Project        ` + repositoryURL + `
+More themes    ` + themesURL + `
+Report issues  ` + issuesURL
+
+// rootHelpTemplate adds project links to the end of the root help.
+var rootHelpTemplate = cli.RootCommandHelpTemplate + "\nLEARN MORE:\n   " +
+	strings.ReplaceAll(projectLinks, "\n", "\n   ") + "\n"
 
 // shellQuote quotes argument for POSIX shells only when it needs quoting.
 func shellQuote(argument string) string {

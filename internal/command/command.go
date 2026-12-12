@@ -40,6 +40,7 @@ func NewCommand(deps Deps) *cli.Command {
 		Name:                            "cress",
 		Usage:                           "Generate small static sites offline",
 		Version:                         deps.Version,
+		CustomRootCommandHelpTemplate:   rootHelpTemplate,
 		Writer:                          deps.Output,
 		ErrWriter:                       deps.Errors,
 		Action:                          showScopeHelp,
@@ -114,6 +115,9 @@ func NewCommand(deps Deps) *cli.Command {
 func showScopeHelp(ctx context.Context, command *cli.Command) error {
 	if command.Args().Len() != 0 {
 		return unknownCommand(command, command.Args().First())
+	}
+	if command.Root() == command {
+		return cli.ShowRootCommandHelp(command)
 	}
 	return cli.ShowSubcommandHelp(command)
 }
