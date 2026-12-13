@@ -54,4 +54,4 @@ required check. Explain the local output behavior after a post-build failure.
 
 See [offline generation and deployment](0002-offline-generation-and-deployment-boundary.md),
 [output ownership and recovery](0010-staged-output-and-ownership.md), and
-the [user guide](../USER.md#run-external-checks).
+the [hosting guide](../HOSTING.md#check-before-deploying).

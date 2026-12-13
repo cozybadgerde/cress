@@ -225,7 +225,7 @@ func TestThemeInitCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(stdout.String(), "Created "+filepath.Join(site, "themes", "demo")+"/.") ||
-		!strings.Contains(stdout.String(), "Theme guide: https://github.com/cozybadgerde/cress/blob/v1.0.0/docs/THEMES.md") {
+		!strings.Contains(stdout.String(), "Theme guide: https://github.com/cozybadgerde/cress/blob/v1.0.0/docs/THEME-DEVELOPMENT.md") {
 		t.Fatalf("missing initialization message: %s", stdout.String())
 	}
 	manifest := filepath.Join(site, "themes/demo/theme.json")

@@ -14,8 +14,8 @@ places the output directly in `public/` even for a non-root path. Your host
 must map the prefix to those files.
 
 Run `cress site build` and stop if it fails. Add any
-[external checks](USER.md#run-external-checks) before deployment. A failed
-post-build check does not restore the previous local `public/`.
+[checks](#check-before-deploying) before deployment. A failed post-build
+check does not restore the previous local `public/`.
 
 Publish the contents of `public/`, not the containing folder. Never publish
 the private `.cress/` directory, source files, or
@@ -28,20 +28,81 @@ missing page and confirm the generated `404.html` is shown with HTTP status
 404. Also check HTTPS, redirects, and any configured path prefix. Do not use
 `cress site preview` as a production server.
 
+### Check before deploying
+
+A script or task runner can check source content, build the site, check the
+generated output, and deploy only after the required steps succeed. For
+example, save this script as `check-build.sh` in your site folder:
+
+```sh
+#!/bin/sh
+set -eu
+
+# Add optional source checks here.
+cress site build
+
+# Add optional output checks here.
+test -s public/index.html
+
+# Add your deployment command here.
+printf '%s\n' 'Build checks passed.'
+```
+
+Run it from the site folder with `sh check-build.sh`. The example stops when
+the build or the output check fails. Add required checks and a deployment
+command as separate commands so a failure stops the script before deployment.
+The example checks only that the home page exists and is not empty.
+
+For source checks, [markdownlint](https://github.com/DavidAnson/markdownlint)
+can check Markdown and [cspell](https://cspell.org/) can check spelling.
+Follow each tool's instructions to install and configure it. Neither tool is
+a Cress dependency.
+
+Cress does not run site-configured build hooks. External tools run separately
+and may access the network or modify files. If a post-build check fails, the
+script stops before deployment, but Cress has already replaced local `public/`.
+The check does not restore the previous local output.
+
 ## Containers
 
-The scaffolded `Dockerfile` uses Nginx to serve the prebuilt site. Install
-Docker, start its daemon, and run these commands from the site folder:
+The scaffold includes a `Dockerfile`, `nginx.conf`, and `.dockerignore` for
+serving a completed build. Install Docker and start its daemon, then run these
+commands from the site folder:
 
 ```sh
 cress site build && docker build --pull -t my-site . &&
 docker run --rm -p 127.0.0.1:8080:8080 my-site
 ```
 
-Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The
-[user guide](USER.md#serve-a-build-in-a-container) explains how to add the
-scaffold files to an existing site. This image serves HTTP at the domain
-root; configure HTTPS outside it.
+Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The image
+uses `nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port 8080 as
+a non-root user. It serves directory indexes and the generated `404.html`
+with HTTP status 404. It does not contain Cress, your source files, private
+`.cress/` state, or the output ownership marker. Keep those local files
+unchanged.
+
+After editing the site, stop the old container, repeat the build commands,
+and start a new container. Container builds may need network access; Cress
+generation does not. Configure HTTPS and public exposure outside the
+container.
+
+### Add the container files to an existing site
+
+Sites created with an older Cress version may lack the container files.
+Create a separate example site with your installed Cress version and copy
+its container files into your site folder:
+
+```sh
+cress site init ../cress-container-example
+cp -i ../cress-container-example/Dockerfile \
+  ../cress-container-example/nginx.conf \
+  ../cress-container-example/.dockerignore .
+```
+
+Review any existing files before replacing them. If you already have a
+`.dockerignore`, merge the rules instead of discarding your existing rules.
+The example site is separate from your content and can be removed when no
+longer needed.
 
 ### Use Caddy instead of Nginx
 

@@ -16,7 +16,7 @@ const (
 	issuesURL      = repositoryURL + "/issues"
 	defaultDocsRef = "trunk"
 	userGuide      = "docs/USER.md"
-	themeGuide     = "docs/THEMES.md"
+	themeGuide     = "docs/THEME-DEVELOPMENT.md"
 	shellSafe      = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./:@%+="
 )
 

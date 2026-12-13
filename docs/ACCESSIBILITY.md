@@ -96,7 +96,7 @@ examples.
 - Respect user settings such as `prefers-reduced-motion` and
   `forced-colors`.
 - Test with a keyboard, at 200 percent zoom, and on a narrow screen.
-- See the [theme developer guide](THEMES.md) for the template contract.
+- See the [theme developer guide](THEME-DEVELOPMENT.md) for the template contract.
 
 ## Learn more
 

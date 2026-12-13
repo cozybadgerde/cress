@@ -98,7 +98,7 @@ Replace `/path/to/site` with a site directory containing `content/`.
 The generated `cress.toml`, the [content guide](CONTENT.md), and the
 [build and preview document](OUTPUT.md) describe authoring, output
 ownership, and recovery. The
-[theme developer guide](THEMES.md) documents the prepared render model.
+[theme developer guide](THEME-DEVELOPMENT.md) documents the prepared render model.
 
 See the [architecture document](ARCHITECTURE.md#responsibilities) for component
 responsibilities and the [release guide](RELEASE.md#license-reports) for
@@ -145,7 +145,22 @@ needed. See the [user guide](USER.md) for the authoring workflow
 and [output protection](OUTPUT.md#output-protection) for safety rules.
 
 Theme authors can use the same scaffold with a
-[local development theme](THEMES.md#create-your-first-theme).
+[local development theme](THEME-DEVELOPMENT.md#create-your-first-theme).
+
+### Comparable screenshots
+
+The [themes overview](THEMES.md) shows one screenshot per built-in theme.
+Replace all of them when a theme or the default scaffold changes visibly.
+
+Initialize one site per theme with `./bin/cress site init --theme <name>`
+and change nothing else. Build each site and serve `public/` from a local
+HTTP server, because the output uses root-relative links.
+
+Capture the landing page at 1440 by 900 CSS pixels, with a device scale
+factor of 1, English locale, light color scheme, reduced motion, and hidden
+scrollbars. Wait for images to finish loading and capture a single viewport.
+Save it as WebP at quality 80 to `docs/assets/<theme>.webp`, and update the
+alt text and description in the overview if the layout changed.
 
 For packaging changes, also run `mise run check:goreleaser`.
 The [release guide](RELEASE.md) covers the pre-tag checklist, local

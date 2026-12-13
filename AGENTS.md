@@ -38,7 +38,7 @@ Keep component responsibilities clear:
   ownership, replacement, recovery, and preview cleanup.
 
 See the [architecture document](docs/ARCHITECTURE.md#responsibilities) for
-package responsibilities and the [theme developer guide](docs/THEMES.md)
+package responsibilities and the [theme developer guide](docs/THEME-DEVELOPMENT.md)
 for the render-model contract.
 
 ## Preserve safety and failure behavior
@@ -80,7 +80,7 @@ and [ADR 0015](docs/adr/0015-trusted-markdown-and-raw-html.md).
 
 ## Work on themes and accessibility
 
-Read the [theme developer guide](docs/THEMES.md) before changing built-in
+Read the [theme developer guide](docs/THEME-DEVELOPMENT.md) before changing built-in
 themes or the theme contract. Keep themes independent and compatible with the
 documented render model. Do not move content-selection or routing rules into
 theme templates.

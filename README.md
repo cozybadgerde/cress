@@ -82,7 +82,8 @@ Guides:
 - [Hosting guide](docs/HOSTING.md): serve and deploy completed sites.
 - [Installation guide](docs/INSTALL.md): download and verify Cress.
 - [Content guide](docs/CONTENT.md): write good pages in Markdown.
-- [Theme developer guide](docs/THEMES.md): build your own theme.
+- [Themes overview](docs/THEMES.md): compare the built-in themes.
+- [Theme developer guide](docs/THEME-DEVELOPMENT.md): build your own theme.
 - [Accessibility guide](docs/ACCESSIBILITY.md): what Cress takes care of and
   how to write accessible content.
 - [Developer guide](docs/DEVELOPER.md): set up, build, and test the source.

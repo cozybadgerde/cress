@@ -246,7 +246,7 @@ test seam or a second implementation.
 Prefer the Go standard library, including `html/template` for rendering.
 The theme skeleton, all three complete built-in packages, and site scaffold are
 embedded in the executable. The [user](USER.md) and [content](CONTENT.md) guides and the
-[build and preview document](OUTPUT.md) describe usage, and the [theme developer guide](THEMES.md) owns the render-model
+[build and preview document](OUTPUT.md) describe usage, and the [theme developer guide](THEME-DEVELOPMENT.md) owns the render-model
 fields.
 See the [developer guide](DEVELOPER.md) for commands and layout.
 

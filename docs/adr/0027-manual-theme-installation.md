@@ -71,4 +71,4 @@ the collection.
 
 See [theme packages](0007-theme-packages-and-integration.md),
 [offline generation](0002-offline-generation-and-deployment-boundary.md),
-and [the theme developer guide](../THEMES.md#sharing-your-theme).
+and [the theme developer guide](../THEME-DEVELOPMENT.md#sharing-your-theme).

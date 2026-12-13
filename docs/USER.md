@@ -252,111 +252,26 @@ Stop preview with Ctrl-C, then build:
 cress site build
 ```
 
-Cress writes the finished site to `public/`. Before publishing, check your
-content, contact details, and navigation, and remove the content tour once
-you no longer need it. Fill in the sample legal notice and privacy pages,
-or remove them if you don't need them. Then upload the contents of `public/` with your
-hosting provider's tools.
+Cress writes the finished site to `public/`. Before publishing:
+
+- Check your content, contact details, and navigation.
+- Remove the content tour once you no longer need it.
+- Fill in the sample legal notice and privacy pages, or remove them.
+
+Then upload the contents of `public/` to your host. The
+[hosting guide](HOSTING.md) covers containers, a web server, GitHub Pages,
+and shared hosting, and shows how to check a build before deploying it.
 
 Cress manages `public/` and the hidden `.cress/` folder for you. Don't edit
 or delete them by hand. Read [keeping your output safe](#keeping-your-output-safe)
-to learn why. For hosting and deployment options, see the
-[hosting guide](HOSTING.md).
-
-### Run external checks
-
-You can use a script or task runner to check source content, build the site,
-check the generated output, and deploy only after the required steps succeed.
-For example, save this script as `check-build.sh` in your site folder:
-
-```sh
-#!/bin/sh
-set -eu
-
-# Add optional source checks here.
-cress site build
-
-# Add optional output checks here.
-test -s public/index.html
-
-# Add your deployment command here.
-printf '%s\n' 'Build checks passed.'
-```
-
-Run it from the site folder with `sh check-build.sh`. The example stops when
-the build or the output check fails. Add required checks and a deployment
-command as separate commands so a failure stops the script before deployment.
-The example checks only that the home page exists and is not empty.
-
-For source checks, [markdownlint](https://github.com/DavidAnson/markdownlint)
-can check Markdown and [cspell](https://cspell.org/) can check spelling.
-Follow each tool's instructions to install and configure it. Neither tool is
-a Cress dependency.
-
-Cress does not run site-configured build hooks. External tools run separately
-and may access the network or modify files. If a post-build check fails, the
-script stops before deployment, but Cress has already replaced local `public/`.
-The check does not restore the previous local output.
-
-### Serve a build in a container
-
-The scaffold includes a `Dockerfile`, `nginx.conf`, and `.dockerignore` for
-serving a completed build. Install Docker and start its daemon, then run these
-commands from the site folder:
-
-```sh
-cress site build && docker build --pull -t my-site . &&
-docker run --rm -p 127.0.0.1:8080:8080 my-site
-```
-
-Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The image
-uses `nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port 8080 as
-a non-root user. It serves directory indexes and the generated `404.html`
-with HTTP status 404. It does not contain Cress, your source files, private
-`.cress/` state, or the output ownership marker. Keep those local files
-unchanged.
-
-After editing the site, stop the old container, repeat the build commands,
-and start a new container. `--pull` checks for an updated base image. The
-stable tag can change, so builds at different times can use different Nginx
-versions. Container builds may need network access; Cress generation does not.
-
-The container serves output at the domain root. If `[site] path` is not `/`,
-configure a reverse proxy to strip that prefix before forwarding requests and
-to preserve the public prefix in redirects. Configure HTTPS and public
-exposure outside the container.
-
-For an existing site, create a separate example site with your installed
-Cress version and copy its container files into your site folder:
-
-```sh
-cress site init ../cress-container-example
-cp -i ../cress-container-example/Dockerfile \
-  ../cress-container-example/nginx.conf \
-  ../cress-container-example/.dockerignore .
-```
-
-Review any existing files before replacing them. If you already have a
-`.dockerignore`, merge the rules instead of discarding your existing rules.
-The example site is separate from your content and can be removed when no
-longer needed. The [hosting guide](HOSTING.md#use-caddy-instead-of-nginx)
-also shows how to use Caddy instead.
+to learn why.
 
 ## Choosing a theme
 
-All three built-in themes work without JavaScript or external resources.
-They support every page type and include English and German text.
-
-- **Poppy** uses an off-white background, dark green accents, and a single
-  reading column. It suits freelancers.
-- **Clover** uses white and slate, dark blue accents, and a solid title
-  block. It suits established small businesses.
-- **Anemone** uses paper tones, serif headings, and framed photos that tilt
-  slightly on wide screens. It suits makers, shops, and cafes.
-
-Switch themes any time by changing `[theme] name` in `cress.toml`. To compare
-them, create a separate test site for each. To build your own, see the
-[theme developer guide](THEMES.md).
+Cress includes three themes: Poppy, Clover, and Anemone. The
+[themes overview](THEMES.md) compares them with screenshots. Switch themes any
+time by changing `[theme] name` in `cress.toml`. To build your own, see the
+[theme developer guide](THEME-DEVELOPMENT.md).
 
 Run `cress theme list` to see built-in themes and local themes in the current
 site. The command marks the selected theme and any local theme that overrides
@@ -490,3 +405,14 @@ Site commands use the current folder unless you pass another one, as in
 `cress --help` and `cress version` also link to the project, the
 [theme collection](https://github.com/cozybadgerde/cress-themes), and
 [issue reporting](https://github.com/cozybadgerde/cress/issues).
+
+## Next steps
+
+- [Hosting guide](HOSTING.md): publish your site and check builds before
+  deploying.
+- [Themes overview](THEMES.md): compare the built-in themes.
+- [Content guide](CONTENT.md): write pages with Markdown, images, lists,
+  and drafts.
+- [Build and preview document](OUTPUT.md): how preview works and how
+  Cress protects your output.
+- [Theme developer guide](THEME-DEVELOPMENT.md): build your own theme.
