@@ -11,6 +11,14 @@ at level AA provide a reference. The
 [product requirements](PRD.md#accessibility) describe how responsibility is
 shared.
 
+## Before you start
+
+This guide is for publishers who write content and for theme authors. It
+explains what Cress and its bundled themes already do, then what each group
+can add. It isn't a legal audit or a claim of WCAG conformance. Content
+practices are in the [content guide](CONTENT.md), and the template contract
+is in the [theme developer guide](THEME-DEVELOPMENT.md).
+
 ## Meaningful structure
 
 Screen readers let people jump between headings, landmarks, and links, much
@@ -98,8 +106,15 @@ examples.
 - Test with a keyboard, at 200 percent zoom, and on a narrow screen.
 - See the [theme developer guide](THEME-DEVELOPMENT.md) for the template contract.
 
-## Learn more
+## Next steps
 
-- [WCAG 2.2 at a glance](https://www.w3.org/WAI/standards-guidelines/wcag/glance/)
-- [Easy checks: a first review of web accessibility](https://www.w3.org/WAI/test-evaluate/easy-checks/)
-- [WebAIM contrast checker](https://webaim.org/resources/contrastchecker/)
+- [Content guide](CONTENT.md): write pages with clear headings, link text,
+  and image descriptions.
+- [Theme developer guide](THEME-DEVELOPMENT.md#making-your-theme-accessible):
+  build an accessible theme.
+- [WCAG 2.2 at a glance](https://www.w3.org/WAI/standards-guidelines/wcag/glance/):
+  a summary of the guidelines.
+- [Easy checks](https://www.w3.org/WAI/test-evaluate/easy-checks/): a first
+  review of a web page's accessibility.
+- [WebAIM contrast checker](https://webaim.org/resources/contrastchecker/):
+  check text and brand colors.

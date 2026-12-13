@@ -2,68 +2,36 @@
 
 Cress turns Markdown files into a static website. Generation runs locally
 without an internet connection and writes plain HTML and CSS that any host
-can serve.
-Your site's `cress.toml` explains every setting. The
-[content guide](CONTENT.md) explains how to write pages. The
-[build and preview document](OUTPUT.md) explains output handling.
+can serve. This guide takes you from a new site to a published one.
 
-## Install Cress
+## Before you start
 
-Follow the [installation guide](INSTALL.md), then check that it works:
+Install Cress with the [installation guide](INSTALL.md), then check that it
+works:
 
 ```sh
 cress --version
 ```
 
-## Update Cress
+You need a terminal and a text editor. Markdown and `cress.toml` are plain
+text, and the sample site explains every setting in comments. No web
+development knowledge is needed for the steps in this guide.
 
-Run the install command from the [installation guide](INSTALL.md) again. It
-installs the latest stable release, reports the old and new versions, and
-does nothing if that release is already installed. New releases are listed
-on the [releases page](https://github.com/cozybadgerde/cress/releases).
+## Getting help
 
-## Enable shell completion
-
-Cress can complete commands and flags without network access. The following
-commands enable completion for the current shell:
-
-```bash
-source /dev/stdin <<< "$(cress completion bash)"
-```
-
-```zsh
-autoload -Uz compinit
-compinit
-source /dev/stdin <<< "$(cress completion zsh)"
-```
-
-```fish
-cress completion fish | source
-```
-
-For persistent Bash or Zsh completion, save the script and add its `source`
-line to your shell configuration. For Zsh, put the line after `compinit`.
+Use `--help` to see available commands and flags:
 
 ```sh
-mkdir -p "$HOME/.local/share/cress"
-cress completion bash > "$HOME/.local/share/cress/completion.bash"
-cress completion zsh > "$HOME/.local/share/cress/completion.zsh"
+cress --help
+cress site preview --help
 ```
 
-Add `source "$HOME/.local/share/cress/completion.bash"` to `~/.bashrc`, or
-`source "$HOME/.local/share/cress/completion.zsh"` to `~/.zshrc`.
+Site commands use the current folder unless you pass another one, as in
+`cress site build my-site`.
 
-For Fish, save the script in its completions directory:
-
-```fish
-mkdir -p ~/.config/fish/completions
-cress completion fish > ~/.config/fish/completions/cress.fish
-```
-
-Fish loads that file when needed. Cress does not edit shell configuration.
-Regenerate a saved script when you update Cress.
-
-## Read terminal output
+`cress --help` and `cress version` also link to the project, the
+[theme collection](https://github.com/cozybadgerde/cress-themes), and
+[issue reporting](https://github.com/cozybadgerde/cress/issues).
 
 Cress writes results to standard output, and warnings and errors to standard
 error. Errors start with `error:` and make the command exit with status 1.
@@ -229,6 +197,38 @@ Cress manages `public/` and the hidden `.cress/` folder for you. Don't edit
 or delete them by hand. Read [keeping your output safe](#keeping-your-output-safe)
 to learn why.
 
+## Organizing your pages
+
+Most sites need only ordinary pages. Two other page types help:
+
+- A **landing page** greets visitors with a title image and a short
+  introduction. The home page is usually one.
+- A **list page** collects the pages in its folder, such as journal entries
+  or projects, and shows them as linked entries with dates and images.
+
+Set the type in the page settings with `type = "landing"` or
+`type = "list"`. The sample site has one of each.
+
+Keep a page's images next to it: `about.md` can use files in
+`about.assets/`. Put shared files such as your logo in `static/`.
+See [add images](CONTENT.md#add-images) for details.
+
+## Writing good content
+
+Use these practices to make your content easier to read and navigate:
+
+- Use headings in order, and write link text that makes sense on its own.
+- Describe every meaningful image with `alt` text. Use `alt = ""` for purely
+  decorative images.
+- Explain important changes in words, not just with strikethrough.
+- Check that text is still easy to read after changing the brand color.
+
+The [accessibility guide](ACCESSIBILITY.md) explains why these matter and
+what Cress already takes care of.
+
+Raw HTML in your Markdown is published as written. Only include HTML you
+trust, and review anything copied from elsewhere.
+
 ## Choosing a theme
 
 Cress includes three themes: Poppy, Clover, and Anemone. The
@@ -283,37 +283,69 @@ then run `cress theme list` and `cress site build`. The build reports an
 incomplete or incompatible theme. A local theme with a built-in name
 replaces that built-in theme.
 
-## Organizing your pages
+## Enable shell completion
 
-Most sites need only ordinary pages. Two other page types help:
+Cress can complete commands and flags without network access. The following
+commands enable completion for the current shell:
 
-- A **landing page** greets visitors with a title image and a short
-  introduction. The home page is usually one.
-- A **list page** collects the pages in its folder, such as journal entries
-  or projects, and shows them as linked entries with dates and images.
+```bash
+source /dev/stdin <<< "$(cress completion bash)"
+```
 
-Set the type in the page settings with `type = "landing"` or
-`type = "list"`. The sample site has one of each.
+```zsh
+autoload -Uz compinit
+compinit
+source /dev/stdin <<< "$(cress completion zsh)"
+```
 
-Keep a page's images next to it: `about.md` can use files in
-`about.assets/`. Put shared files such as your logo in `static/`.
-See [add images](CONTENT.md#add-images) for details.
+```fish
+cress completion fish | source
+```
 
-## Writing good content
+For persistent Bash or Zsh completion, save the script and add its `source`
+line to your shell configuration. For Zsh, put the line after `compinit`.
 
-Use these practices to make your content easier to read and navigate:
+```sh
+mkdir -p "$HOME/.local/share/cress"
+cress completion bash > "$HOME/.local/share/cress/completion.bash"
+cress completion zsh > "$HOME/.local/share/cress/completion.zsh"
+```
 
-- Use headings in order, and write link text that makes sense on its own.
-- Describe every meaningful image with `alt` text. Use `alt = ""` for purely
-  decorative images.
-- Explain important changes in words, not just with strikethrough.
-- Check that text is still easy to read after changing the brand color.
+Add `source "$HOME/.local/share/cress/completion.bash"` to `~/.bashrc`, or
+`source "$HOME/.local/share/cress/completion.zsh"` to `~/.zshrc`.
 
-The [accessibility guide](ACCESSIBILITY.md) explains why these matter and
-what Cress already takes care of.
+For Fish, save the script in its completions directory:
 
-Raw HTML in your Markdown is published as written. Only include HTML you
-trust, and review anything copied from elsewhere.
+```fish
+mkdir -p ~/.config/fish/completions
+cress completion fish > ~/.config/fish/completions/cress.fish
+```
+
+Fish loads that file when needed. Cress does not edit shell configuration.
+Regenerate a saved script when you update Cress.
+
+## Editor support
+
+Editors that understand JSON Schema can check your settings as you type. The
+schemas are in the `schemas/` folder of the Cress source, at the same version
+as your `cress` executable:
+
+- `site.schema.json` for `cress.toml`
+- `frontmatter.schema.json` for page settings between the `+++` lines
+- `theme.schema.json` for a theme's `theme.json`
+
+Keep the three files together. Cress checks more than a schema can, such as
+links and theme compatibility, so a build remains the final check.
+
+## Experiment safely
+
+Try new ideas in a separate test site rather than your real one:
+
+```sh
+cress site init /tmp/cress-test
+```
+
+Never initialize over a real project or keep source files inside `public/`.
 
 ## Keeping your output safe
 
@@ -329,45 +361,6 @@ halfway, the next build tidies up automatically when it safely can.
 If Cress stops with an error about output, don't delete `.cress/` or edit
 `public/` to get past it. Read the message and see
 [output protection](OUTPUT.md#output-protection).
-
-## Experiment safely
-
-Try new ideas in a separate test site rather than your real one:
-
-```sh
-cress site init /tmp/cress-test
-```
-
-Never initialize over a real project or keep source files inside `public/`.
-
-## Editor support
-
-Editors that understand JSON Schema can check your settings as you type. The
-schemas are in the `schemas/` folder of the Cress source, at the same version
-as your `cress` executable:
-
-- `site.schema.json` for `cress.toml`
-- `frontmatter.schema.json` for page settings between the `+++` lines
-- `theme.schema.json` for a theme's `theme.json`
-
-Keep the three files together. Cress checks more than a schema can, such as
-links and theme compatibility, so a build remains the final check.
-
-## Getting help
-
-Use `--help` to see available commands and flags:
-
-```sh
-cress --help
-cress site preview --help
-```
-
-Site commands use the current folder unless you pass another one, as in
-`cress site build my-site`.
-
-`cress --help` and `cress version` also link to the project, the
-[theme collection](https://github.com/cozybadgerde/cress-themes), and
-[issue reporting](https://github.com/cozybadgerde/cress/issues).
 
 ## Next steps
 

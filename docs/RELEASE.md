@@ -1,7 +1,13 @@
 # Release guide
 
-Follow these steps to publish a Cress release. The maintainer performs every
-step that tags, publishes, or deletes something.
+Follow these steps to publish a Cress release.
+
+## Before you release
+
+This guide is for maintainers. The maintainer performs every step that tags,
+publishes, or deletes something. Set up the tools from the
+[developer guide](DEVELOPER.md#local-setup), and make sure the release's
+changes are merged and `mise run check` passes on `trunk`.
 
 ## 1. Choose the version
 
@@ -202,3 +208,10 @@ To print a report locally:
 ```sh
 mise exec -- go-licenses report ./cmd/cress
 ```
+
+## Next steps
+
+- [Installation guide](INSTALL.md): install the new release the way users
+  do, as a final check.
+- [cress-themes developer guide](https://github.com/cozybadgerde/cress-themes/blob/trunk/docs/DEVELOPER.md):
+  the theme collection's checks use the Cress version pinned there.

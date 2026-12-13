@@ -6,6 +6,19 @@ that data; it does not choose pages, sort lists, or build URLs.
 Use Poppy, Clover, and Anemone as examples. Their sources are in
 [`internal/theme/builtin/`](../internal/theme/builtin/).
 
+## Before you start
+
+This guide is for people who write HTML templates and CSS. You need Cress
+installed and familiarity with HTML, CSS, and Go's
+[`html/template`](https://pkg.go.dev/html/template) syntax. Go itself isn't
+needed.
+
+Check first whether the [customization guide](CUSTOMIZE.md) covers your
+change: brand settings and custom CSS work with existing themes. The
+[themes overview](THEMES.md) shows what the built-in themes look like. To
+report a problem with the theme contract, open an
+[issue](https://github.com/cozybadgerde/cress/issues).
+
 ## Create your first theme
 
 Start with a test site, which includes every page type and the content tour,
@@ -316,3 +329,10 @@ Before sharing:
 
 Templates and CSS are trusted code. Review a theme before using it, as you
 would raw HTML in content.
+
+## Next steps
+
+- [Accessibility guide](ACCESSIBILITY.md): what theme authors can do for
+  visitors who use assistive technology.
+- [cress-themes](https://github.com/cozybadgerde/cress-themes): more
+  complete themes to learn from, and the collection's contribution rules.

@@ -6,6 +6,12 @@ support every page type, and include English and German labels. Select one
 with `cress site init --theme <name>`, or change `[theme] name` in
 `cress.toml` at any time.
 
+## Before you choose
+
+You need a site created with `cress site init`, as described in the
+[user guide](USER.md). To compare themes on your own content, create a
+separate test site for each theme and preview them side by side.
+
 ## Choose a theme
 
 | Theme | Choose it for | Main distinction |
@@ -55,11 +61,11 @@ reduced motion.
 It suits makers, shops, and cafés with photos of their work. List entries
 with an image show it beside the text on wide screens, cropped to a 4:3 frame.
 
-## More themes
+## Next steps
 
-Cozy Badger maintains more themes in
-[cress-themes](https://github.com/cozybadgerde/cress-themes). Its
-[themes overview](https://github.com/cozybadgerde/cress-themes/blob/trunk/docs/THEMES.md)
-compares them with screenshots. The [user guide](USER.md#installing-a-theme)
-shows how to install one. To build your own, read the
-[theme developer guide](THEME-DEVELOPMENT.md).
+- [Customization guide](CUSTOMIZE.md): adjust colors, fonts, and styles of
+  the theme you chose.
+- [cress-themes overview](https://github.com/cozybadgerde/cress-themes/blob/trunk/docs/THEMES.md):
+  compare more themes maintained by Cozy Badger, and
+  [install one](USER.md#installing-a-theme).
+- [Theme developer guide](THEME-DEVELOPMENT.md): build your own theme.

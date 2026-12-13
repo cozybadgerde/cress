@@ -79,6 +79,14 @@ New packages follow the responsibilities in the
 - **Compact comments.** Keep comments to at most two lines. Write longer
   comments only when the code needs more explanation to be understood
   correctly.
+- **Guide structure.** Start every guide with a "Before you …" section: who
+  it's for, what to have done first, and links to those guides. End it with
+  "Next steps": links to the guides that usually come next, each with one
+  line on when to read it. Order the sections in between as readers work:
+  getting help, first steps, everyday tasks, advanced topics, then
+  troubleshooting, leaving out stages a guide doesn't need. Don't add
+  sections that only link elsewhere. Reference documents such as the PRD,
+  the architecture document, and ADRs don't use this frame.
 
 ## Development workflow
 
@@ -224,3 +232,11 @@ no editor-specific integration is required.
 | `check:go-format` lists files. | Run `mise run fmt:go`. |
 | `check:toml-format` fails. | Run `mise run fmt:toml`. |
 | `check:spelling` reports a valid word. | Fix the spelling, or add a `typos` configuration for real project terms. |
+
+## Next steps
+
+- [Architecture document](ARCHITECTURE.md): read before changing how
+  components work together.
+- [Theme developer guide](THEME-DEVELOPMENT.md): the render model, before
+  changing built-in themes or the theme contract.
+- [Release guide](RELEASE.md): publish a release once changes are merged.

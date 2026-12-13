@@ -267,3 +267,10 @@ The most relevant records for this structure are:
 - [0008: Generation pipeline and page renderer](adr/0008-rendering-and-template-trust-boundary.md).
 - [0010: Complete output, ownership, and recovery](adr/0010-staged-output-and-ownership.md).
 - [0014: Public origin and deployment path](adr/0014-public-origin-and-deployment-path.md).
+
+## Next steps
+
+- [Developer guide](DEVELOPER.md): set up the source and make a change.
+- [Theme developer guide](THEME-DEVELOPMENT.md): the render model that
+  themes receive.
+- [Product requirements](PRD.md): what Cress should do and why.

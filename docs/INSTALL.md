@@ -1,5 +1,10 @@
 # Installation guide
 
+Install the `cress` executable on your computer, check it, and keep it up to
+date.
+
+## Before you install
+
 Cress ships for Apple Silicon macOS (`darwin_arm64`), Linux ARM64
 (`linux_arm64`), and Linux Intel/AMD 64-bit (`linux_amd64`). Windows, Intel
 macOS, and 32-bit ARM are not supported targets. On other platforms, follow
@@ -8,8 +13,8 @@ macOS, and 32-bit ARM are not supported targets. On other platforms, follow
 `bin/cress`. Add that directory to your `PATH` or use the executable's full
 path in place of `cress` in the guides.
 
-The executable embeds its themes and needs no Go toolchain or separate
-runtime theme files.
+You need a terminal with `curl` and `tar`. The executable embeds its themes
+and needs no Go toolchain or separate runtime theme files.
 
 ## Install with the script
 
@@ -40,11 +45,6 @@ reports that it is missing, then check the installation:
 ```sh
 cress --version
 ```
-
-To update Cress, run the same command again. The script reports the old and
-new versions and does nothing if the release is already installed.
-
-Continue with [creating your site](USER.md#create-your-site).
 
 ## Install manually
 
@@ -112,7 +112,23 @@ Add `$HOME/.local/bin` to your shell's `PATH` if needed. Keep `LICENSE`,
 cress --version
 ```
 
-To update, repeat these steps with the newer release.
-
 Cress isn't notarized by Apple, so macOS may warn about it. Don't turn off
 system-wide protections to install it.
+
+## Update Cress
+
+If you installed with the script, run the same command again. It installs
+the latest stable release, reports the old and new versions, and does
+nothing if that release is already installed. If you installed manually,
+repeat the manual steps with the newer release.
+
+New releases are listed on the
+[releases page](https://github.com/cozybadgerde/cress/releases). After an
+update, regenerate any saved
+[shell completion](USER.md#enable-shell-completion) script.
+
+## Next steps
+
+- [User guide](USER.md#create-your-site): create your first site.
+- [Shell completion](USER.md#enable-shell-completion): complete commands and
+  flags in your shell.

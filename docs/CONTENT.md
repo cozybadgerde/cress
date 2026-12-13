@@ -4,6 +4,13 @@ Every page on your site is a Markdown file in `content/`. Use headings,
 links, lists, images, tables, and code to organize its content. Open
 `content/tour.md` beside its preview to see how Cress renders these examples.
 
+## Before you write
+
+Create a site and start preview as described in the [user guide](USER.md),
+so you see each page as you save it. Site-wide settings such as navigation
+and the brand color live in `cress.toml`; this guide covers single pages.
+If a build reports errors, see [getting help](USER.md#getting-help).
+
 ## Start a page
 
 Create a file ending in `.md` in `content/`. Its name becomes its address:
@@ -209,3 +216,11 @@ without `published_at` stay out of them.
 Add `draft = true` to a page's settings to keep it out of the build. Drafts and
 their images stay private, and links to a draft fail the build until you
 publish it. Preview drafts with `cress site preview --drafts`.
+
+## Next steps
+
+- [Accessibility guide](ACCESSIBILITY.md): why these writing practices
+  matter and what Cress already takes care of.
+- [Customization guide](CUSTOMIZE.md): change colors, fonts, and styles for
+  the whole site.
+- [User guide](USER.md#build-and-publish): build and publish your pages.

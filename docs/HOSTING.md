@@ -5,7 +5,14 @@ publish a completed build using containers, a virtual machine (VM), GitHub
 Pages, or a shared host. The commands and server settings below are examples:
 adapt the domain, paths, accounts, and permissions to your host.
 
-## Before publishing
+## Before you publish
+
+You need a site that builds without errors, as described in the
+[user guide](USER.md#build-and-publish), and access to the host you publish
+to. Finish branding and content first; the
+[customization guide](CUSTOMIZE.md) covers colors, fonts, and snippets.
+
+## Prepare the build
 
 Set `[site] host` in `cress.toml` to the public origin, such as
 `https://example.com`. Set `[site] path` to `/` for a domain-root site or
@@ -278,3 +285,9 @@ custom domains, and atomic switches varies; check its documentation.
 
 Public certificate issuance, GitHub Pages deployment, remote SFTP,
 and provider-specific release switches must be verified on your own host.
+
+## Next steps
+
+- [Build and preview document](OUTPUT.md#output-protection): how Cress
+  protects `public/` and what to do after an output error.
+- [User guide](USER.md): keep writing and rebuild before each deployment.

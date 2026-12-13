@@ -2,7 +2,13 @@
 
 Preview uses private temporary output and leaves `public/` unchanged. Builds
 replace `public/` only when it is new, empty, or Cress can verify ownership.
-See the [user guide](USER.md) for everyday use.
+
+## Before you read
+
+This document explains in detail how preview serves your site and how builds
+protect `public/`. For everyday use, the [user guide](USER.md) is enough.
+Read on when you need the exact rules, for example after an output error or
+before running preview on a shared machine.
 
 ## Preview
 
@@ -137,3 +143,10 @@ To recover by hand:
 4. Restore only a backup whose token matches.
 
 Don't delete `.cress/` to get past an error. There is no repair command yet.
+
+## Next steps
+
+- [Hosting guide](HOSTING.md): publish the contents of `public/` without the
+  private ownership records.
+- [User guide](USER.md#getting-help): help commands and how to read error
+  messages.
