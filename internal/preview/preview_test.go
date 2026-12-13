@@ -1,6 +1,7 @@
 package preview
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -23,5 +24,24 @@ func TestFormatDuration(t *testing.T) {
 				t.Fatalf("formatDuration(%v) = %q, want %q", tc.elapsed, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestShownWarnings(t *testing.T) {
+	shown := shownWarnings{}
+	if fresh := shown.add([]string{"a", "b", "a"}); !slices.Equal(fresh, []string{"a", "b"}) {
+		t.Fatalf("first add = %q, want [a b]", fresh)
+	}
+	if fresh := shown.add([]string{"b", "c"}); !slices.Equal(fresh, []string{"c"}) {
+		t.Fatalf("second add = %q, want [c]", fresh)
+	}
+	if resolved := shown.keep([]string{"c", "d"}); resolved != 2 {
+		t.Fatalf("keep resolved %d warnings, want 2", resolved)
+	}
+	if fresh := shown.add([]string{"a", "c"}); !slices.Equal(fresh, []string{"a"}) {
+		t.Fatalf("add after keep = %q, want [a]", fresh)
+	}
+	if resolved := shown.keep(nil); resolved != 2 {
+		t.Fatalf("keep(nil) resolved %d warnings, want 2", resolved)
 	}
 }

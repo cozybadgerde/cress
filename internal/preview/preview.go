@@ -86,10 +86,46 @@ type previewRuntime struct {
 	served      chan error
 	address     string
 	rebuilder   *rebuilder
+	shown       shownWarnings
+}
+
+// shownWarnings holds the warnings already printed, so rebuilds report only
+// changes.
+type shownWarnings map[string]struct{}
+
+// add records warnings and returns those not shown before, in order.
+func (shown shownWarnings) add(warnings []string) []string {
+	var fresh []string
+	for _, warning := range warnings {
+		if _, ok := shown[warning]; !ok {
+			shown[warning] = struct{}{}
+			fresh = append(fresh, warning)
+		}
+	}
+	return fresh
+}
+
+// keep forgets warnings missing from current and returns how many it forgot.
+func (shown shownWarnings) keep(current []string) int {
+	present := make(map[string]struct{}, len(current))
+	for _, warning := range current {
+		present[warning] = struct{}{}
+	}
+	resolved := 0
+	for warning := range shown {
+		if _, ok := present[warning]; !ok {
+			delete(shown, warning)
+			resolved++
+		}
+	}
+	return resolved
 }
 
 func startRuntime(ctx context.Context, options Options, build buildFunc, site string) (_ *previewRuntime, startErr error) {
-	runtime := &previewRuntime{options: options, out: console.New(options.Output), errs: console.New(options.Errors)}
+	runtime := &previewRuntime{
+		options: options, out: console.New(options.Output), errs: console.New(options.Errors),
+		shown: shownWarnings{},
+	}
 	defer func() {
 		if startErr != nil {
 			startErr = errors.Join(startErr, runtime.close())
@@ -121,6 +157,7 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 		IncludeSnippets: options.IncludeSnippets, Session: session,
 	}
 	result, err := build(ctx, request)
+	runtime.shown.add(result.Warnings)
 	if reportErr := runtime.errs.Warnings(result.Warnings); reportErr != nil || err != nil {
 		return nil, errors.Join(err, reportErr)
 	}
@@ -237,7 +274,7 @@ func (runtime *previewRuntime) serve(ctx context.Context) error {
 					return errors.Join(buildErr, err)
 				}
 			}
-			if err := runtime.errs.Warnings(next.Warnings); err != nil {
+			if err := runtime.errs.Warnings(runtime.shown.add(next.Warnings)); err != nil {
 				return errors.Join(buildErr, err)
 			}
 			if buildErr != nil {
@@ -252,12 +289,29 @@ func (runtime *previewRuntime) serve(ctx context.Context) error {
 				if report != nil {
 					return report
 				}
-			} else if err := runtime.out.Line("%s  %s", runtime.out.Dim(at), runtime.out.MarkSuccess(
-				"Rebuilt "+console.Count(next.Pages, "page", "pages")+" in "+formatDuration(elapsed))); err != nil {
+			} else if err := runtime.reportRebuild(rebuildReport{
+				at: at, pages: next.Pages, elapsed: elapsed, resolved: runtime.shown.keep(next.Warnings),
+			}); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+type rebuildReport struct {
+	at       string
+	pages    int
+	elapsed  time.Duration
+	resolved int
+}
+
+func (runtime *previewRuntime) reportRebuild(report rebuildReport) error {
+	out := runtime.out
+	message := out.MarkSuccess("Rebuilt " + console.Count(report.pages, "page", "pages") + " in " + formatDuration(report.elapsed))
+	if report.resolved > 0 {
+		message += out.Dim(", " + console.Count(report.resolved, "warning", "warnings") + " resolved")
+	}
+	return out.Line("%s  %s", out.Dim(report.at), message)
 }
 
 // rebuildOutcome reports one rebuild. When stopped, err is the run result;

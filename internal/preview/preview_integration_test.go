@@ -426,3 +426,32 @@ func TestUnverifiedOutputStopsPreviewAndPreservesEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRebuildsReportOnlyWarningChanges(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nStart")
+	scripted := [][]string{{"old warning"}, {"old warning", "new warning"}, nil}
+	count := 0
+	build := func(ctx context.Context, request generator.PreviewRequest) (generator.Result, error) {
+		result, err := generator.BuildPreview(ctx, request)
+		result.Warnings = scripted[min(count, len(scripted)-1)]
+		count++
+		return result, err
+	}
+	_, stdout, stderr, stop := startTestPreview(t, Options{Directory: site, Version: "dev"}, build)
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nFirst edit")
+	waitFor(t, stdout, "Rebuilt")
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nSecond edit")
+	waitFor(t, stdout, "2 warnings resolved")
+	stop()
+	warnings := stderr.snapshot()
+	if strings.Count(warnings, "old warning") != 1 || strings.Count(warnings, "new warning") != 1 {
+		t.Fatalf("each warning should print once:\n%s", warnings)
+	}
+	if first := strings.Split(stdout.snapshot(), "Rebuilt")[1]; strings.Contains(strings.SplitN(first, "\n", 2)[0], "resolved") {
+		t.Fatalf("first rebuild resolved nothing:\n%s", stdout.snapshot())
+	}
+}

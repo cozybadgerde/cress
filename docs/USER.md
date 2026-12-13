@@ -225,7 +225,9 @@ cress site preview --port 0
 
 Open the address Cress prints. Each time you save a file, Cress rebuilds the
 site. Refresh the browser to see the change. If something is wrong, the last
-working version stays visible and the terminal tells you what to fix.
+working version stays visible and the terminal tells you what to fix. After
+the first build, preview prints only new warnings and notes how many earlier
+warnings a rebuild resolved.
 
 To see draft pages too, stop preview with Ctrl-C and run:
 
