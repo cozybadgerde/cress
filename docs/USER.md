@@ -168,54 +168,15 @@ Open `cress.toml`. Every setting has a comment explaining what it does.
   the description.
 - Adjust `[navigation]` when you add pages. Use published addresses such as
   `/about/`, not file names.
-- Replace the placeholder logo and favicon in `static/images/`, or remove
-  their settings from `[brand]`.
-- Add optional local WOFF2 fonts under `static/fonts/` and set their roles in
-  `[brand.fonts]`. Use variable fonts if you need multiple weights:
-
-  ```toml
-  [brand.fonts]
-  heading = "static/fonts/signika.woff2"
-  body = "static/fonts/poppins.woff2"
-  ```
-
-  All bundled themes use these fonts with readable fallbacks. Cress publishes
-  them locally; remote font URLs are not supported.
-- Prefer `[brand]` settings or documented theme options when they cover the
-  change. For other CSS adjustments, list local stylesheets under
-  `[styles].custom`:
-
-  ```toml
-  [styles]
-  custom = [
-    "static/css/syntax.css",
-    "static/css/overrides.css",
-  ]
-  ```
-
-  Cress links them in order after theme and brand styles. It publishes the
-  files unchanged and adds the configured site path to their URLs. Overrides
-  that depend on theme internals may need updating when you change themes.
 - Set `[site] host` to your public address, such as `https://example.org`,
   before you publish. Until then, Cress reminds you that it can't create
   canonical URLs, link previews, structured data, feeds, or a sitemap.
 - Describe who is behind the site in `[profile]`, such as your address and
   opening hours. Search engines can then show them in their results.
-- Add trusted local HTML fragments in `[snippets]` when a site integration
-  requires custom markup. Store the files outside `static/`, `themes/`,
-  `public/`, and `.cress/`, such as in `snippets/`, and list them in `head` or
-  `body_end` order. Cress inserts the fragments as written. They are not
-  published as separate files.
 
-  ```toml
-  [snippets]
-  head = ["snippets/consent.html", "snippets/analytics-head.html"]
-  body_end = ["snippets/analytics-footer.html"]
-  ```
-
-  Snippets are trusted HTML. Cress does not run them during generation, but a
-  visitor's browser may run scripts or contact services when loading the
-  generated site.
+To change colors, the logo, fonts, or styles, or to add HTML for
+integrations such as statistics, see the
+[customization guide](CUSTOMIZE.md).
 
 ## Preview your changes
 
@@ -255,6 +216,8 @@ cress site build
 Cress writes the finished site to `public/`. Before publishing:
 
 - Check your content, contact details, and navigation.
+- Replace the placeholder logo and favicon in `static/images/`, or remove
+  their settings. See the [customization guide](CUSTOMIZE.md#brand-color-logo-and-favicon).
 - Remove the content tour once you no longer need it.
 - Fill in the sample legal notice and privacy pages, or remove them.
 
@@ -411,6 +374,8 @@ Site commands use the current folder unless you pass another one, as in
 - [Hosting guide](HOSTING.md): publish your site and check builds before
   deploying.
 - [Themes overview](THEMES.md): compare the built-in themes.
+- [Customization guide](CUSTOMIZE.md): colors, logo, fonts, custom CSS, and
+  snippets.
 - [Content guide](CONTENT.md): write pages with Markdown, images, lists,
   and drafts.
 - [Build and preview document](OUTPUT.md): how preview works and how

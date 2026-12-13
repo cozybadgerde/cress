@@ -83,6 +83,7 @@ Guides:
 - [Installation guide](docs/INSTALL.md): download and verify Cress.
 - [Content guide](docs/CONTENT.md): write good pages in Markdown.
 - [Themes overview](docs/THEMES.md): compare the built-in themes.
+- [Customization guide](docs/CUSTOMIZE.md): brand, fonts, CSS, and snippets.
 - [Theme developer guide](docs/THEME-DEVELOPMENT.md): build your own theme.
 - [Accessibility guide](docs/ACCESSIBILITY.md): what Cress takes care of and
   how to write accessible content.
