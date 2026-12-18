@@ -110,16 +110,15 @@ open an issue so we can agree on the approach. The
 
 ## Contact
 
-Contact the project maintainers:
+Contact Cozy Badger:
 
-- Website: [cozybadger.de](https://www.cozybadger.de)
-- Email: [devel@cozybadger.de](mailto:devel@cozybadger.de)
-- GitHub: [cozybadgerde](https://github.com/cozybadgerde)
+- Website: [cozybadger.de](https://www.cozybadger.de/)
+- Email: [hello@cozybadger.de](mailto:hello@cozybadger.de)
+- Development: [devel@cozybadger.de](mailto:devel@cozybadger.de)
+- GitHub: [cozybadgerde](https://github.com/cozybadgerde/)
+- LinkedIn: [cozybadgerde](https://www.linkedin.com/company/cozybadgerde)
 
 ## License
 
-Cress's code is licensed under [BSD-3-Clause](LICENSE). The
-[project artwork](docs/assets/logo/README.md) is copyright Daniel Schier
-and licensed under CC BY-SA 4.0 International. Bundled dependencies retain
-their own licenses. Releases include dependency notices and license reports.
-See the [licensing decision](docs/adr/0011-bsd-3-clause-license.md).
+[BSD 3-Clause](LICENSE) © Daniel Schier
+
