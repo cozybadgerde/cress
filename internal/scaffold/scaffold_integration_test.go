@@ -100,6 +100,11 @@ func TestInitializedSiteBuildsWithAllThemes(t *testing.T) {
 					t.Fatalf("missing or empty container file %s: %v", file, err)
 				}
 			}
+			dockerfile, err := os.ReadFile(filepath.Join(site, "Dockerfile"))
+			if err != nil || !strings.HasPrefix(string(dockerfile),
+				"FROM docker.io/nginx/nginx-unprivileged:stable-alpine\n") {
+				t.Fatalf("Dockerfile base image is not fully qualified: %s, %v", dockerfile, err)
+			}
 			before, err := os.ReadFile(filepath.Join(site, "cress.toml"))
 			if err != nil {
 				t.Fatal(err)

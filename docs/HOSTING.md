@@ -82,11 +82,11 @@ docker run --rm -p 127.0.0.1:8080:8080 my-site
 ```
 
 Open `http://127.0.0.1:8080/` and stop the container with Ctrl-C. The image
-uses `nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port 8080 as
-a non-root user. It serves directory indexes and the generated `404.html`
-with HTTP status 404. It does not contain Cress, your source files, private
-`.cress/` state, or the output ownership marker. Keep those local files
-unchanged.
+uses `docker.io/nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port
+8080 as a non-root user. It serves directory indexes and the generated
+`404.html` with HTTP status 404. It does not contain Cress, your source files,
+private `.cress/` state, or the output ownership marker. Keep those local
+files unchanged.
 
 After editing the site, stop the old container, repeat the build commands,
 and start a new container. Container builds may need network access; Cress
