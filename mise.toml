@@ -3,6 +3,7 @@ go = "1.27.5"
 golangci-lint = "2.15.0"
 goreleaser = "2.20.1"
 "github:shinagawa-web/gomarklint" = "3.3.2"
+"github:hadolint/hadolint" = "2.17.0"
 typos = "1.52.2"
 taplo = "0.10.0"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
@@ -12,6 +13,7 @@ cosign = "3.1.4"
 [tasks.check]
 description = "Check formatting, lint, spelling, licenses, and tests without editing files"
 depends = [
+  "check:dockerfile",
   "check:go-format",
   "check:go-lint",
   "check:licenses",
@@ -21,6 +23,10 @@ depends = [
   "check:toml",
   "test",
 ]
+
+[tasks."check:dockerfile"]
+description = "Lint the scaffold Dockerfile"
+run = "hadolint internal/scaffold/site/Dockerfile"
 
 [tasks."check:go-format"]
 description = "Check Go formatting without editing files"

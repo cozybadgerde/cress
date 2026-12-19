@@ -185,6 +185,8 @@ mise run check
 The task definitions in [`mise.toml`](../mise.toml) list the checks and tools.
 Use `mise tasks ls` for their current names and descriptions.
 Checks never edit files. Run `mise run fmt` to apply formatting.
+The standard check runs Hadolint on the scaffold Dockerfile. Run
+`mise run check:dockerfile` to run that check by itself.
 
 Unit tests are the default. Integration tests cover real filesystem or
 process boundaries. A persistent browser or end-to-end suite is outside
