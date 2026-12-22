@@ -13,7 +13,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const developmentVersion = "1.1.0"
+const developmentVersion = "1.2.0"
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
