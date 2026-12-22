@@ -128,11 +128,12 @@ The workflow refuses to start while any release or draft for the tag exists.
 
 ## 6. Verify the published release
 
-Download all release files into an empty folder. Set `tag` to the tag you
-just published:
+Download all release files into an empty folder. Enter the tag you just
+published, including its leading `v`, at the prompt:
 
 ```sh
-tag=v1.0.0-pre.0
+printf 'Release tag: '
+IFS= read -r tag
 cd "$(mktemp -d)"
 gh release download "$tag" --repo cozybadgerde/cress
 identity=https://github.com/cozybadgerde/cress/.github/workflows/release.yml@refs/tags
