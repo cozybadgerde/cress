@@ -161,7 +161,7 @@ warnings a rebuild resolved.
 To see draft pages too, stop preview with Ctrl-C and run:
 
 ```sh
-cress site preview --drafts --port 0
+cress site preview --include-drafts --port 0
 ```
 
 Preview omits configured snippets by default. To include them, run:
@@ -169,6 +169,10 @@ Preview omits configured snippets by default. To include them, run:
 ```sh
 cress site preview --include-snippets --port 0
 ```
+
+`--drafts` and `--snippets` are aliases for `--include-drafts` and
+`--include-snippets`. Both options are off by default and stay fixed for the
+preview session.
 
 Only include snippets when you want preview visitors' browsers to run them.
 Preview never touches your published output.

@@ -250,6 +250,79 @@ func (brokenWriter) Write([]byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }
 
+type previewStartupWriter struct {
+	bytes.Buffer
+	cancel context.CancelFunc
+}
+
+func (writer *previewStartupWriter) Write(data []byte) (int, error) {
+	count, err := writer.Buffer.Write(data)
+	if bytes.Contains(data, []byte("Temporary output:")) {
+		writer.cancel()
+	}
+	return count, err
+}
+
+func TestPreviewInclusionFlags(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and listener integration test")
+	}
+	tests := []struct {
+		name     string
+		flags    []string
+		drafts   bool
+		snippets bool
+	}{
+		{name: "defaults"},
+		{name: "include drafts", flags: []string{"--include-drafts"}, drafts: true},
+		{name: "drafts alias", flags: []string{"--drafts"}, drafts: true},
+		{name: "include snippets", flags: []string{"--include-snippets"}, snippets: true},
+		{name: "snippets alias", flags: []string{"--snippets"}, snippets: true},
+		{name: "both preferred", flags: []string{"--include-drafts", "--include-snippets"}, drafts: true, snippets: true},
+		{name: "both aliases", flags: []string{"--drafts", "--snippets"}, drafts: true, snippets: true},
+		{name: "explicit exclusion", flags: []string{"--drafts=false", "--snippets=false"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			site := t.TempDir()
+			if err := os.Mkdir(filepath.Join(site, "content"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for name, data := range map[string]string{
+				"cress.toml":         "[snippets]\nhead = ['snippet.html']\n",
+				"snippet.html":       "<meta name=\"test-snippet\" content=\"included\">",
+				"content/index.md":   "+++\ntitle = 'Home'\n+++\nHello",
+				"content/private.md": "+++\ntitle = 'Private'\ndraft = true\n+++\nDraft",
+			} {
+				if err := os.WriteFile(filepath.Join(site, name), []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			stdout := &previewStartupWriter{cancel: cancel}
+			var stderr bytes.Buffer
+			cmd := command.NewCommand(command.Deps{Version: "dev", Output: stdout, Errors: &stderr})
+			args := append([]string{"cress", "site", "preview", "--port", "0"}, test.flags...)
+			if err := cmd.Run(ctx, append(args, site)); err != nil {
+				t.Fatal(err)
+			}
+			pages, drafts, snippets := "2", "excluded (--include-drafts includes them)", "excluded (--include-snippets includes them)"
+			if test.drafts {
+				pages, drafts = "3", "included"
+			}
+			if test.snippets {
+				snippets = "included"
+			}
+			for _, want := range []string{"Preview ready: " + pages + " pages", "Drafts    " + drafts, "Snippets  " + snippets} {
+				if !strings.Contains(stdout.String(), want) {
+					t.Errorf("missing %q in output: %s", want, stdout.String())
+				}
+			}
+		})
+	}
+}
+
 func TestPreviewSignalProcess(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping process integration test")

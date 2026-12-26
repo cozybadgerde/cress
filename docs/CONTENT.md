@@ -215,7 +215,7 @@ without `published_at` stay out of them.
 
 Add `draft = true` to a page's settings to keep it out of the build. Drafts and
 their images stay private, and links to a draft fail the build until you
-publish it. Preview drafts with `cress site preview --drafts`.
+publish it. Preview drafts with `cress site preview --include-drafts`.
 
 ## Next steps
 

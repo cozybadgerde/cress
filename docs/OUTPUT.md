@@ -14,7 +14,7 @@ before running preview on a shared machine.
 
 ```sh
 cress site preview
-cress site preview --drafts --port 0 my-site
+cress site preview --include-drafts --port 0 my-site
 ```
 
 `cress site preview --help` lists the default port and all flags.
@@ -37,9 +37,9 @@ cress site preview --drafts --port 0 my-site
 
 ### Drafts
 
-Drafts appear only with `--drafts`. The choice lasts for the whole session,
-including draft assets and list entries. Shown drafts need a title and valid
-settings. Normal builds never include drafts.
+Drafts appear only with `--include-drafts` (alias `--drafts`). The choice lasts
+for the whole session, including draft assets and list entries. Shown drafts
+need a title and valid settings. Normal builds never include drafts.
 
 ### Rebuilding
 

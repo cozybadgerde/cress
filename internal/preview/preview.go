@@ -181,7 +181,7 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 }
 
 func (runtime *previewRuntime) reportStart(pages int, directory string) error {
-	drafts, snippets := "excluded (--drafts includes them)", "excluded (--include-snippets includes them)"
+	drafts, snippets := "excluded (--include-drafts includes them)", "excluded (--include-snippets includes them)"
 	if runtime.options.Drafts {
 		drafts = "included"
 	}

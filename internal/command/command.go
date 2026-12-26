@@ -84,8 +84,8 @@ func NewCommand(deps Deps) *cli.Command {
 						Name: "preview", Usage: "Watch and preview an isolated local site",
 						ArgsUsage: directoryArgsUsage, Action: previewSite,
 						Flags: []cli.Flag{
-							&cli.BoolFlag{Name: "drafts", Usage: "Include drafts in this preview session"},
-							&cli.BoolFlag{Name: "include-snippets", Usage: "Include configured site snippets in this preview session"},
+							&cli.BoolFlag{Name: "include-drafts", Aliases: []string{"drafts"}, Usage: "Include drafts in this preview session"},
+							&cli.BoolFlag{Name: "include-snippets", Aliases: []string{"snippets"}, Usage: "Include configured site snippets in this preview session"},
 							&cli.IntFlag{Name: "port", Value: preview.DefaultPort, Usage: "Loopback port (0 chooses a free port)"},
 						},
 					},
@@ -179,7 +179,7 @@ func previewSite(ctx context.Context, command *cli.Command) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return preview.Run(ctx, preview.Options{
-		Directory: directory, Version: command.Root().Version, Drafts: command.Bool("drafts"),
+		Directory: directory, Version: command.Root().Version, Drafts: command.Bool("include-drafts"),
 		IncludeSnippets: command.Bool("include-snippets"),
 		Port:            command.Int("port"), Output: command.Root().Writer, Errors: command.Root().ErrWriter,
 	})

@@ -6,7 +6,7 @@ title = "Content tour"
 description = "A small style guide for writing and previewing Cress content."
 # Page types do not inherit; "ordinary" is the default.
 type = "ordinary" # Also "landing" or "list"; see the home and journal pages.
-draft = false # True hides this page from builds; preview it with --drafts.
+draft = false # True hides this page from builds; preview it with --include-drafts.
 # Optional calendar dates describe publication and updates, not scheduling.
 published_at = 2026-10-21
 updated_at = 2026-10-23
