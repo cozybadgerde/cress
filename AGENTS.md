@@ -5,11 +5,11 @@
 Before changing code or behavior, read:
 
 - [Developer guide](docs/DEVELOPER.md) for setup, layout, and workflow.
-- [Product requirements](docs/PRD.md) for scope and accepted behavior.
+- [Product requirements](docs/PRD.md) for product purpose and scope.
 - [Architecture document](docs/ARCHITECTURE.md) for component ownership and
   data flow.
-- [Architecture decision records](docs/PRD.md#decision-records) for decision
-  rationale.
+- [Architecture decision records](docs/ARCHITECTURE.md#architecture-decision-records)
+  for decision rationale.
 - [Open GitHub issues](https://github.com/cozybadgerde/cress/issues) for
   pending work.
 

@@ -6,7 +6,7 @@ Date: 2026-10-15.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Page authors sometimes need presentation that Markdown alone cannot
 express, such as styled images or small product cards. Requiring theme
@@ -20,21 +20,13 @@ unwanted browser behavior.
 The authoring model needs a clear boundary between publisher-controlled
 HTML, ordinary text values, and code the generator may execute.
 
-## Decision drivers
-
-- Give authors an HTML escape hatch without another component language.
-- Match the publisher-controlled source model.
-- Avoid promising protection that contextual escaping does not provide.
-- Keep ordinary values escaped and generation free of embedded execution.
-- Make publisher responsibility and preview risks explicit.
-
-## Considered options
+Considered options:
 
 - Trust publisher-controlled Markdown bodies and allow unsanitized HTML.
 - Sanitize HTML to an allowed formatting subset.
 - Disable raw HTML and require other presentation mechanisms.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Trust publisher-controlled Markdown bodies and allow
 unsanitized HTML", because publishers control the site's source and need
@@ -53,8 +45,6 @@ event handlers, embedded resources, and styles can affect visitors and
 local previews. Cress does not promise cross-site scripting (XSS)
 protection or a sandbox for publisher-authored HTML.
 
-### Generation and rendering boundaries
-
 - Content preparation converts the trusted Markdown body into rendered
   HTML. The page renderer composes that prepared HTML with the theme.
 - Keep metadata, plain-text labels, and ordinary customization values
@@ -72,13 +62,11 @@ scripts, or access to filesystem, environment, shell, or network helpers.
 It also does not promise offline browsing of externally referenced
 resources.
 
-### Scope
-
 Custom HTML and styles can affect accessibility and theme portability.
 [Captions](0021-markdown-captions.md) cover the most common reason for raw
 HTML, author-supplied text and links, without it.
 
-### Consequences
+## Consequences
 
 - Good, because authors can use HTML without changing a theme.
 - Good, because the policy matches publisher control of site sources.
@@ -86,21 +74,3 @@ HTML, author-supplied text and links, without it.
 - Bad, because unsafe source HTML can harm visitors or preview users.
 - Bad, because publishers must review contributed and copied content.
 - Bad, because custom markup can reduce accessibility and portability.
-
-## Confirmation
-
-During implementation, confirm inline and block HTML render in builds and
-previews without sanitization. Check that HTML examples inside code spans
-and fenced blocks remain literal and ordinary text values remain escaped.
-
-Confirm generation does not execute embedded code or fetch resources
-referenced by authored HTML. Confirm HTML URLs are not rewritten or checked
-for broken targets. Check that author documentation explains browser-side
-risks and author-owned URLs, and does not describe local preview as a
-sandbox.
-
-## More information
-
-See [rendering responsibilities and trust guardrails](0008-rendering-and-template-trust-boundary.md),
-[public URL policy](0014-public-origin-and-deployment-path.md),
-and [the product requirements](../PRD.md).

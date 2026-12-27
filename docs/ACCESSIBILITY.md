@@ -8,8 +8,8 @@ affect how someone uses a site.
 Cress's bundled themes follow accessibility best practices. The
 [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
 at level AA provide a reference. The
-[product requirements](PRD.md#accessibility) describe how responsibility is
-shared.
+[accessibility decision](adr/0016-accessibility-baseline-and-assessment.md)
+describes how responsibility is shared.
 
 ## Before you start
 

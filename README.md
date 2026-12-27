@@ -72,7 +72,7 @@ then deploy the files with your hosting tools.
 - English and German theme text.
 - Local theme packages, explicit navigation, and automatic preview rebuilds.
 
-The [product requirements](docs/PRD.md#scope) define the scope.
+The [product requirements](docs/PRD.md) describe the product and its scope.
 
 ## Documentation
 
@@ -94,12 +94,12 @@ Reference documents:
 
 - [Build and preview document](docs/OUTPUT.md): preview, output protection,
   and recovery.
-- [Product requirements document](docs/PRD.md): scope and acceptance
-  criteria.
+- [Product requirements document](docs/PRD.md): product purpose, users,
+  and scope.
 - [Architecture document](docs/ARCHITECTURE.md): system boundary,
   responsibilities, and data flow.
 - [Architectural decision records](docs/adr/): accepted decisions and their
-  rationale, listed in the [decision index](docs/PRD.md#decision-records).
+  rationale, listed in the [decision index](docs/ARCHITECTURE.md#architecture-decision-records).
 
 ## Contributing
 

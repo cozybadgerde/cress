@@ -6,7 +6,7 @@ Date: 2026-10-16.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Configuration, frontmatter, and theme interfaces need documented contracts
 that authors and tooling can rely on. Validation must distinguish mistakes
@@ -20,16 +20,7 @@ Authors should also be able to check inputs with tools of their choice.
 This shared policy does not define domain data models or theme runtime
 requirements.
 
-## Decision drivers
-
-- Make supported inputs discoverable to authors and tooling.
-- Enable schema-based validation without prescribing an editor or workflow.
-- Keep documentation, schemas, and runtime behavior aligned.
-- Distinguish invalid known fields from unknown fields and open extensions.
-- Preserve documented contracts across stable-major upgrades.
-- Avoid a separate schema release lifecycle.
-
-## Considered options
+Considered options:
 
 Contract descriptions:
 
@@ -48,7 +39,7 @@ Compatibility:
 - Preserve warning-only acceptance of unknown fields until a new major.
 - Permit breaking changes in minor releases with separate contract versions.
 
-## Decision outcome
+## Decision
 
 | Topic | Decision |
 |-------|----------|
@@ -89,11 +80,10 @@ Runtime validation remains required for conditions that schemas cannot
 check, such as theme compatibility and output ownership.
 A schema version does not declare a theme's runtime compatibility.
 
-Configuration and theme integration have their own domain ADRs.
-Field definitions not already agreed in the PRD, schema dialect,
-publication paths, and validation tools are implementation choices.
+Accepting unknown properties follows
+[JSON Schema's additional-property rules](https://json-schema.org/understanding-json-schema/reference/object#additionalproperties).
 
-### Consequences
+## Consequences
 
 - Good, because authors and tools can discover supported inputs.
 - Good, because authors can choose their own validation tools.
@@ -107,21 +97,3 @@ publication paths, and validation tools are implementation choices.
   after a minor upgrade.
 - Bad, because custom values without schemas rely on theme documentation.
 - Neutral, because integration depends on the chosen tool's format support.
-
-## Confirmation
-
-During implementation and release validation, confirm published schemas
-can validate representative parsed configuration, frontmatter, and theme
-manifest data. Check schema/runtime agreement, diagnostic behavior, and
-compatibility of documented sites and themes across minor and patch upgrades.
-Check recognition of previously unknown fields, including new behavior and
-validation errors, minor-only introduction, protected open customizations,
-and matching release notes.
-
-## More information
-
-See [authoring formats](0005-toml-authoring-formats.md),
-[configuration and metadata](0006-configuration-and-metadata-model.md),
-and [theme integration](0007-theme-packages-and-integration.md).
-See [JSON Schema's additional-property rules](https://json-schema.org/understanding-json-schema/reference/object#additionalproperties)
-for accepting fields outside the known schema.

@@ -1,15 +1,13 @@
 # Integrate complete local theme packages with explicit compatibility
 
-Status: accepted.
-
-The bundled-theme count is superseded by
-[ADR 0020](0020-third-bundled-theme.md). Other decisions remain unchanged.
+Status: accepted; bundled-theme count superseded by
+[ADR 0020](0020-third-bundled-theme.md).
 
 Date: 2026-10-15.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Cress needs curated built-in themes and third-party themes that work
 offline. Package selection must be predictable, and public assets must
@@ -19,23 +17,14 @@ Themes also need explicit runtime compatibility and labels for the site's
 configured language. These are theme integration concerns, not shared
 schema policy or template execution mechanics.
 
-## Decision drivers
-
-- Build from complete built-in or local packages without downloads.
-- Support local customization without implicit file merging.
-- Keep ordinary brand settings separate from expert customizations.
-- Publish only designated public assets.
-- Reject incompatible packages before rendering.
-- Keep theme labels consistent with the configured site language.
-
-## Considered options
+Considered options:
 
 - Complete local theme packages with separate sources and public assets.
 - Only built-in themes with fixed presentation.
 - Remote themes downloaded during generation.
 - Copy entire theme packages into public output.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Complete local theme packages with separate sources and
 public assets", because it supports offline customization without
@@ -66,12 +55,9 @@ provide keyboard access; themes decide how to present them.
 Ordinary site and brand settings remain separate from the open theme
 customization area established by the shared contract policy.
 Built-in themes use the brand color as their accent so operators can
-rebrand without copying a theme. Cress warns, without failing, when it has
-less than 4.5:1 contrast against white; built-ins keep accent-colored text
-on white or near-white backgrounds.
+rebrand without copying a theme. Cress warns about inadequate contrast
+without failing generation.
 Themes explicitly consume and document the custom values they support.
-
-### Complete local-first selection
 
 Resolve the selected name locally before using a built-in theme.
 A same-name local package replaces the complete built-in package.
@@ -84,8 +70,6 @@ fallback. A lookup error is not evidence of absence.
 Maintainers obtain and update local packages separately. Cress does not
 download them or update them with built-in theme releases.
 
-### Runtime compatibility
-
 Each theme declares a minimum Cress version and one supported major.
 A stable runtime must match that major and meet the minimum version.
 The minimum must belong to the declared major; arbitrary compatibility
@@ -96,8 +80,6 @@ declarations fail with actionable diagnostics.
 A manifest's schema release identity does not replace the theme's runtime
 compatibility declaration.
 
-### Theme-owned labels
-
 Use the theme's plain-text label map for the configured site language.
 When a requested label is missing, warn and use its English value. If that
 is missing too, show a visible placeholder. Treat blank required 404 labels
@@ -105,10 +87,7 @@ as missing, while preserving explicitly empty optional labels. Invalid
 locale files remain errors. Themes own their label keys; no universal
 catalog is required.
 
-Exact manifest fields, package layouts, label access, and prerelease or
-development-runtime semantics belong to implementation specifications.
-
-### Consequences
+## Consequences
 
 - Good, because local customization remains complete and predictable.
 - Good, because source files stay separate from public output.
@@ -117,16 +96,3 @@ development-runtime semantics belong to implementation specifications.
 - Bad, because maintainers manage third-party packages separately.
 - Bad, because unschematized custom values rely on theme documentation.
 - Bad, because missing translations can produce mixed-language output.
-
-## Confirmation
-
-When theme integration is implemented, confirm offline initialization,
-built-in and local selection, public/private boundaries, runtime
-compatibility, and warnings for translation fallbacks.
-
-## More information
-
-See [shared contracts](0004-shared-contract-policy.md),
-[configuration and metadata](0006-configuration-and-metadata-model.md),
-[the rendering boundary](0008-rendering-and-template-trust-boundary.md),
-and [release distribution](0012-release-artifacts.md).

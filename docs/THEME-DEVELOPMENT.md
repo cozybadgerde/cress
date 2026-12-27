@@ -267,6 +267,12 @@ files, raw configuration, or pages outside the current build.
 `standalone-link` only describes structure. Your theme decides whether it
 means anything, for example combined with the page type.
 
+It applies to a Markdown paragraph containing one direct link, including a
+CommonMark autolink. Formatting inside the link is allowed. Surrounding
+text, multiple links, or a wrapper around the link prevent the class.
+Tight-list text blocks do not receive it. Page type and position do not
+affect recognition, and authored HTML stays unchanged.
+
 Avoid IDs that might clash with content headings. `main`, `page-title`, and
 IDs starting with `cress-` are reserved for themes and Cress, so content
 can't use them. Cress uses `cress-caption-1` and similar IDs for inline

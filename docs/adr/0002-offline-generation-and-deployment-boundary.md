@@ -6,7 +6,7 @@ Date: 2026-10-06.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Users want to build websites locally or through continuous integration and
 continuous delivery (CI/CD), then publish them to different hosting targets.
@@ -16,23 +16,13 @@ and delivering it to a host.
 Supporting the complete workflow raises the question of whether Cress
 should also manage uploads, deployment protocols, and hosting integrations.
 
-## Decision drivers
-
-- Keep reliable website generation the product's primary focus.
-- Keep ongoing maintenance manageable for a small company, accounting for
-  deployment protocols, provider changes, and credential handling.
-- Support local and CI/CD workflows across different hosting targets.
-- Compose with specialized deployment tools rather than duplicate their
-  responsibilities without a demonstrated need.
-- Keep generation usable offline with locally available inputs.
-
-## Considered options
+Considered options:
 
 - Generate local static output with deployment handled externally.
 - Combine generation with built-in deployment through upload protocols,
   such as FTP or SCP, and hosting-provider integrations.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Generate local static output with deployment handled
 externally", because it keeps Cress focused on generation and avoids owning
@@ -52,7 +42,7 @@ This boundary does not prohibit downloading Cress or using network
 services to publish Cress releases. It does not select the implementation
 language, CPU targets, or release packaging.
 
-### Consequences
+## Consequences
 
 - Good, because deployment credentials and provider APIs stay outside Cress.
 - Good, because maintenance remains focused on website generation rather
@@ -61,14 +51,3 @@ language, CPU targets, or release packaging.
 - Good, because maintainers can choose specialized deployment tools and
   change hosting targets independently of Cress.
 - Bad, because maintainers need another mechanism to deploy sites.
-
-## Confirmation
-
-When generation is implemented, confirm representative sites build without
-network access and produce local output without initiating deployment.
-
-## More information
-
-See [the implementation language](0001-go-implementation-language.md),
-[release distribution](0012-release-artifacts.md), and
-[the product requirements](../PRD.md).

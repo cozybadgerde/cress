@@ -1,7 +1,7 @@
 # Architecture document
 
-The [PRD](PRD.md) defines product behavior. The [ADRs](adr/) record
-decision rationale.
+The [PRD](PRD.md) explains the product's purpose and scope. This document
+describes its architecture; the ADRs below record decision rationale.
 
 ## System context
 
@@ -171,8 +171,8 @@ Preview reuses the full build flow for every rebuild.
   verifies is kept for inspection. Interrupted sessions leave their
   directory for manual or operating-system cleanup.
 
-See [ADR 0010](adr/0010-staged-output-and-ownership.md) and
-[the maintainer workflow](PRD.md#maintainer-workflow).
+See [ADR 0010](adr/0010-staged-output-and-ownership.md) and the
+[build and preview document](OUTPUT.md).
 
 ### Preview implementation
 
@@ -258,15 +258,64 @@ See the [release guide](RELEASE.md).
 
 ## Architecture decision records
 
-The [decision index](PRD.md#decision-records) lists all accepted ADRs.
-The most relevant records for this structure are:
+ADRs use a lightweight Nygard-style format:
 
+- A title naming the decision.
+- Status and original decision date, followed by the decision-maker and
+  dated amendment or supersession notes where relevant.
+- **Context:** the problem, constraints, and alternatives considered.
+- **Decision:** the chosen approach and why it was chosen.
+- **Consequences:** benefits, costs, and limitations of that choice.
+
+Records describe decisions, not current implementation or task progress.
+Commands, configuration examples, layouts, and test checklists belong in
+the guides or implementation documentation. Product requirements belong in
+the PRD.
+
+Preserve original dates and decision history. Mark a replaced decision as
+superseded; for a partial replacement, identify which part changed and which
+remains accepted. Do not rewrite an earlier choice as if it were the later
+decision.
+
+ADRs do not link to guides, the PRD, architecture documentation, or code.
+Those documents link to the records instead. Keep ADR-to-ADR links where
+they explain decision relationships or history, and external references
+only where they support the rationale. Avoid general reading lists.
+
+The following index includes accepted and superseded decisions:
+
+- [0001: Implementation language](adr/0001-go-implementation-language.md).
+- [0002: Offline generation and deployment boundary](adr/0002-offline-generation-and-deployment-boundary.md).
 - [0003: Free-form content and directory-index routes](adr/0003-content-tree-and-routes.md).
+- [0004: Shared contract policy](adr/0004-shared-contract-policy.md).
+- [0005: Authoring formats](adr/0005-toml-authoring-formats.md).
 - [0006: Configuration and metadata model](adr/0006-configuration-and-metadata-model.md).
-- [0007: Theme packages and integration](adr/0007-theme-packages-and-integration.md).
+- [0007: Theme packages and integration](adr/0007-theme-packages-and-integration.md)
+  (bundled-theme count superseded by 0020).
 - [0008: Generation pipeline and page renderer](adr/0008-rendering-and-template-trust-boundary.md).
+- [0009: Scope-first CLI commands](adr/0009-workflow-cli.md).
 - [0010: Complete output, ownership, and recovery](adr/0010-staged-output-and-ownership.md).
+- [0011: BSD-3-Clause and license review](adr/0011-bsd-3-clause-license.md).
+- [0012: Signed releases with GoReleaser](adr/0012-release-artifacts.md)
+  (bundled-theme count superseded by 0020).
+- [0013: Explicit site navigation](adr/0013-explicit-site-navigation.md).
 - [0014: Public origin and deployment path](adr/0014-public-origin-and-deployment-path.md).
+- [0015: Trusted Markdown and raw HTML](adr/0015-trusted-markdown-and-raw-html.md).
+- [0016: Accessibility best practices](adr/0016-accessibility-baseline-and-assessment.md).
+- [0017: Markdown heading targets](adr/0017-markdown-heading-targets.md).
+- [0018: Strikethrough and static task lists](adr/0018-strikethrough-and-static-task-lists.md).
+- [0019: Neutral standalone-link markup](adr/0019-neutral-standalone-link-markup.md).
+- [0020: Third bundled theme](adr/0020-third-bundled-theme.md).
+- [0021: Markdown captions](adr/0021-markdown-captions.md).
+- [0022: Build-time syntax highlighting](adr/0022-build-time-syntax-highlighting.md).
+- [0023: Theme discovery and installation](adr/0023-external-theme-distribution.md)
+  (installation command superseded by 0027).
+- [0024: Interactive site initialization](adr/0024-interactive-site-initialization.md).
+- [0025: Explicit release check](adr/0025-explicit-release-check.md)
+  (superseded by 0028).
+- [0026: External build checks](adr/0026-external-build-checks.md).
+- [0027: Manual theme installation](adr/0027-manual-theme-installation.md).
+- [0028: Install and update with a script](adr/0028-install-script-updates.md).
 
 ## Next steps
 

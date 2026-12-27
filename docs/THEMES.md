@@ -60,6 +60,8 @@ reduced motion.
 
 It suits makers, shops, and cafés with photos of their work. List entries
 with an image show it beside the text on wide screens, cropped to a 4:3 frame.
+Page title images keep their proportions instead of using that crop. Only
+the image tilts in a framed content photo; its caption stays straight.
 
 ## Next steps
 

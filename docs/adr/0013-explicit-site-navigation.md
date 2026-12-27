@@ -6,27 +6,19 @@ Date: 2026-10-15.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 People configuring a site need to choose which links visitors see and in
 what order. The content tree alone does not express the intended main and
 footer navigation, and changing themes should not redefine that choice.
 
-## Decision drivers
-
-- Make navigation selection and order predictable.
-- Keep navigation independent of theme customization.
-- Avoid inferring menus from content organization.
-- Support internal page links and external web links.
-- Keep the initial navigation model simple.
-
-## Considered options
+Considered options:
 
 - Explicit navigation entries in configuration order.
 - Navigation discovered automatically from the content tree.
 - Explicit entries ordered through separate weights.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Explicit navigation entries in configuration order",
 because people configuring a site should control its menus without
@@ -46,25 +38,10 @@ the configured entries.
 deployment path and site-root reference semantics.
 
 Invalid known field types and values follow the shared contract policy.
-Concrete fields and configuration syntax belong to implementation.
 
-### Consequences
+## Consequences
 
 - Good, because menu contents and ordering remain explicit.
 - Good, because navigation does not depend on folder names or theme settings.
 - Bad, because adding a content page does not automatically add a menu entry.
 - Bad, because internal navigation targets are not checked for existence.
-
-## Confirmation
-
-When navigation is implemented, confirm explicit selection, configuration
-order, main and footer rendering, and omission of empty groups.
-Exercise the same navigation contract with bundled and local themes.
-Check internal links beneath a deployment prefix and unchanged external
-links, with actionable diagnostics for invalid known values.
-
-## More information
-
-See [configuration and metadata](0006-configuration-and-metadata-model.md),
-[shared contracts](0004-shared-contract-policy.md), and
-[the rendering boundary](0008-rendering-and-template-trust-boundary.md).

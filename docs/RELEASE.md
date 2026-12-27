@@ -197,12 +197,15 @@ file covers these reports.
 The same tool fills [the notices template](../.github/notices.tpl) to create
 the license texts shipped in the archives. `mise run check:licenses`, part
 of `mise run check`, fails on unknown or unapproved licenses for all three
-targets. The [license policy](adr/0011-bsd-3-clause-license.md#dependency-license-policy)
+targets. The [license policy](adr/0011-bsd-3-clause-license.md)
 lists the approved license types. Bundled non-code assets need their own
 rights review.
 
 Chroma's combined license file lists OFL-1.1 for a font formatter Cress does
 not use. OFL-1.1 is approved, and the notices keep that font's license text.
+Preserve the font copyright notices too. When distributing modified fonts,
+respect any reserved font names. The automated check enforces license types,
+not these asset-specific obligations.
 
 To print a report locally:
 

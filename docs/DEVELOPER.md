@@ -4,10 +4,10 @@
 
 These documents explain what Cress should do and why:
 
-- [Product requirements](PRD.md): scope and acceptance criteria for 1.0.
+- [Product requirements](PRD.md): product purpose, users, and scope.
 - [Architecture document](ARCHITECTURE.md): responsibilities, data flow, and
   failure boundaries.
-- [Architectural decision records](PRD.md#decision-records): accepted
+- [Architectural decision records](ARCHITECTURE.md#architecture-decision-records): accepted
   decisions and their rationale.
 
 The [contribution notes](../README.md#contributing) explain how to propose a
@@ -87,6 +87,9 @@ New packages follow the responsibilities in the
   troubleshooting, leaving out stages a guide doesn't need. Don't add
   sections that only link elsewhere. Reference documents such as the PRD,
   the architecture document, and ADRs don't use this frame.
+- **Decision records.** Follow the
+  [ADR format and reference policy](ARCHITECTURE.md#architecture-decision-records).
+  Record decisions and rationale, not implementation instructions or task status.
 
 ## Development workflow
 

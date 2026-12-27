@@ -6,7 +6,7 @@ Date: 2026-10-30.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Business pages need links to individual services, menu sections, and FAQs.
 These targets should work across themes without requiring raw HTML or
@@ -16,30 +16,22 @@ Goldmark provides heading attributes and automatic ID generation, but its
 default source-order allocation does not give later explicit IDs priority
 or reserve IDs used by theme and generated markup.
 
-## Decision drivers
-
-- Keep heading links independent of the selected theme.
-- Prefer existing parser capabilities without another dependency.
-- Let authors keep stable links when heading wording changes.
-- Prevent ambiguous Markdown targets without inspecting trusted raw HTML.
-
-## Considered options
+Considered options:
 
 - Built-in Goldmark ID generation with explicit-ID priority and reservations.
 - A custom or third-party Unicode-aware slug generator.
 - Only author-supplied raw HTML targets.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Built-in Goldmark ID generation with explicit-ID priority
 and reservations", because it adds useful links with a small implementation
 and no dependency or configuration growth.
 
-Content preparation parses heading attributes, validates and reserves all
-explicit IDs, then uses Goldmark's ID generator for remaining headings.
-The [product requirements](../PRD.md#heading-links) own observable behavior;
-the [content guide](../CONTENT.md#structure-with-headings) explains the
-syntax.
+Content preparation owns heading targets. Explicit IDs take priority
+regardless of source order; duplicate explicit IDs and reserved names fail.
+Use Goldmark's automatic ID rules for remaining headings, including their
+non-ASCII limitations.
 
 The reserved `main` and `page-title` IDs preserve existing theme targets.
 The `cress-*` namespace protects generated captions and provides a namespace
@@ -51,17 +43,10 @@ Keep authored HTML opaque under
 Publishers must prevent collisions involving its IDs; Cress does not parse
 or rewrite HTML to guarantee complete-document uniqueness.
 
-### Consequences
+## Consequences
 
 - Good, because heading links survive a theme change.
 - Good, because explicit IDs stay stable and take priority regardless of order.
 - Good, because no new dependency, field, or browser interaction is needed.
 - Bad, because automatic IDs drop non-ASCII characters and depend on wording.
 - Bad, because arbitrary theme and authored HTML IDs still require coordination.
-
-## Confirmation
-
-Test automatic IDs, explicit overrides in either order, repeated headings,
-reserved names, non-ASCII and empty headings, and source-aware failures.
-Check both heading syntaxes and existing links, captions, and raw HTML.
-Build initialized sites with both themes and verify their heading targets.

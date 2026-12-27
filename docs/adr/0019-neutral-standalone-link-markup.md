@@ -6,7 +6,7 @@ Date: 2026-10-30.
 
 Decision-maker: Daniel Schier, Product Owner of Cozy Badger.
 
-## Context and problem statement
+## Context
 
 Poppy and Clover style the link-only paragraph after a landing page's
 introduction as a primary action. CSS cannot distinguish that paragraph
@@ -16,37 +16,30 @@ elements, not text nodes.
 Fixing this must preserve the boundary between prepared content and theme
 presentation without introducing a generator-owned button convention.
 
-## Considered options
+Considered options:
 
 - Add a neutral structural class to standalone-link paragraphs.
 - Mark primary actions in content preparation.
 - Require theme-specific HTML or browser JavaScript.
 
-## Decision outcome
+## Decision
 
 Chosen option: "Add a neutral structural class to standalone-link
 paragraphs", because content preparation can reliably identify structure
 while each theme retains control over presentation.
 
-Add `standalone-link` to a Markdown paragraph whose only child is a direct
-link, including a CommonMark autolink. Apply this regardless of page type,
-position, or theme. Formatting inside the link is allowed; surrounding
-text, additional links, and wrappers around the link do not qualify.
-Only actual paragraphs receive the class, not tight-list text blocks.
+Expose standalone-link paragraphs through a neutral structural class,
+regardless of page type, position, or theme. Content preparation identifies
+the structure; each theme chooses whether and how to style it.
 
 Poppy and Clover consume the class only in their existing landing-page
 position. Other themes may use it differently or ignore it entirely.
 Do not add primary-action metadata, change link semantics, inject styles,
 or interpret authored HTML.
 
-The [theme developer guide](../THEME-DEVELOPMENT.md#markup-inside-the-body) owns the
-markup contract; the [built-in themes](../../internal/theme/builtin/) own
-bundled presentation behavior. The broader content/presentation review remains
-separate work.
+## Consequences
 
-## Confirmation
-
-Test inline and reference links, autolinks, formatted labels, surrounding
-text, multiple links, code, raw HTML, and nested paragraphs. Verify both
-themes retain the intended standalone action without styling sentence
-links as buttons.
+- Good, because themes can distinguish standalone links without interpreting
+  surrounding text in CSS or JavaScript.
+- Good, because content preparation does not designate a primary action.
+- Bad, because themes must consume the structural hook to use it.
