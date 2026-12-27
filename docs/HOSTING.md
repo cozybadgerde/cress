@@ -88,6 +88,26 @@ uses `docker.io/nginx/nginx-unprivileged:stable-alpine` to serve HTTP on port
 private `.cress/` state, or the output ownership marker. Keep those local
 files unchanged.
 
+The scaffolded Nginx configuration sends `X-Content-Type-Options: nosniff`
+and `Referrer-Policy: strict-origin-when-cross-origin` on all responses,
+including errors. It also suppresses the Nginx version in response headers
+and built-in error pages, but still identifies the server as `nginx`.
+Keep the base image updated; hiding its version does not fix vulnerabilities.
+
+`Cache-Control: no-cache` lets browsers and shared caches store responses,
+but requires revalidation before reuse. Unchanged files can return
+`304 Not Modified` without sending their contents again. This adds requests
+but avoids long cache lifetimes for Cress's stable asset filenames. Do not
+use long-lived or `immutable` caching unless asset URLs change with their
+contents.
+
+Keep these headers at server level. Adding any `add_header` directive to a
+location normally replaces inherited headers, so preserve all three when
+customizing locations. Configure HSTS at the public HTTPS endpoint. Tailor
+Content Security Policy and frame-embedding restrictions to your site's
+scripts, resources, and intended embedding rather than applying a generic
+policy that could break them.
+
 After editing the site, stop the old container, repeat the build commands,
 and start a new container. Container builds may need network access; Cress
 generation does not. Configure HTTPS and public exposure outside the
