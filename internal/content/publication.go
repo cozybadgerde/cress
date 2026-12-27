@@ -25,6 +25,16 @@ type sitemapURL struct {
 
 func preparePublication(pages []Page, config Config) ([]Asset, []string, error) {
 	robots := "User-agent: *\nAllow: /\n"
+	// Robots rules interpret these path characters as pattern syntax.
+	blockedPath := strings.NewReplacer("*", "%2A", "$", "%24").Replace(config.Site.URL)
+	for _, agent := range config.BlockedUserAgents {
+		rule := "User-agent: " + agent + "\nDisallow: " + blockedPath + "\n"
+		if agent == "*" {
+			robots = rule
+		} else {
+			robots += "\n" + rule
+		}
+	}
 	files := []Asset{{Source: "generated robots.txt", Destination: robotsPath}}
 	if config.Host == "" {
 		files[0].Data = []byte(robots)

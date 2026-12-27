@@ -60,6 +60,42 @@ func TestMissingOriginAndEmptySitemap(t *testing.T) {
 	}
 }
 
+func TestRobotsRules(t *testing.T) {
+	tests := []struct {
+		name, source, want string
+	}{
+		{
+			"empty list", "[robots]\nblocked_user_agents = []",
+			"User-agent: *\nAllow: /\n",
+		},
+		{
+			"named crawlers", "[robots]\nblocked_user_agents = ['GPTBot', 'Google-Extended']",
+			"User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n" +
+				"\nUser-agent: Google-Extended\nDisallow: /\n",
+		},
+		{
+			"wildcard under prefix", "[site]\npath = '/company/'\n[robots]\nblocked_user_agents = ['*']",
+			"User-agent: *\nDisallow: /company/\n",
+		},
+		{
+			"literal path characters", "[site]\npath = '/é*$/'\n[robots]\nblocked_user_agents = ['GPTBot']",
+			"User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /%C3%A9%2A%24/\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			config, _, err := ParseConfig([]byte(test.source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, _, err := preparePublication(nil, config)
+			if err != nil || string(files[0].Data) != test.want {
+				t.Fatalf("robots = %q, error = %v; want %q", files[0].Data, err, test.want)
+			}
+		})
+	}
+}
+
 func TestCanonicalURLPreparation(t *testing.T) {
 	for _, test := range []struct{ config, source, want string }{
 		{"", "about.md", ""},

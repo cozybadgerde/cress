@@ -35,6 +35,34 @@ missing page and confirm the generated `404.html` is shown with HTTP status
 404. Also check HTTPS, redirects, and any configured path prefix. Do not use
 `cress site preview` as a production server.
 
+### Control crawler access
+
+Cress generates `robots.txt` with permission for all crawlers by default.
+When `[site] host` is set, it also advertises the generated sitemap. To ask
+specific crawlers not to crawl the site, list their product tokens:
+
+```toml
+[robots]
+blocked_user_agents = ["GPTBot", "Google-Extended"]
+```
+
+Names may contain ASCII letters, hyphens, and underscores. Use `["*"]` alone
+to request a block for all crawlers. An empty or omitted list allows all
+crawlers. The disallow rule covers the configured `[site] path`.
+
+Crawler rules are requests, not access controls. Some crawlers ignore them,
+and blocked URLs may still appear in search results. A crawler must be able
+to access a page to see a `noindex` directive; blocking it in `robots.txt`
+can prevent that directive from working. Protect private staging sites with
+host-level access controls instead.
+
+Crawlers look for `robots.txt` at the host root, such as
+`https://example.com/robots.txt`. If the site is deployed under `/mysite/`,
+the generated file is normally served at `/mysite/robots.txt` and will not
+be found there. Configure the host-root file separately, combining rules
+with any other sites on the same host. Verify the public host-root file
+after deployment.
+
 ### Check before deploying
 
 A script or task runner can check source content, build the site, check the

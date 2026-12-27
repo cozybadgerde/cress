@@ -61,6 +61,18 @@
       },
       "additionalProperties": true
     },
+    "robots": {
+      "type": "object",
+      "properties": {
+        "blocked_user_agents": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^([A-Za-z_-]+|\\*)$" },
+          "not": { "allOf": [{ "contains": { "const": "*" } }, { "minItems": 2 }] },
+          "default": []
+        }
+      },
+      "additionalProperties": true
+    },
     "theme": {
       "type": "object",
       "properties": {

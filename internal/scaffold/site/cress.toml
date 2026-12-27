@@ -63,6 +63,10 @@ footer = [
 # Color code blocks by language. Set to false for plain code. Default: true.
 highlight = true
 
+[robots]
+# Request that named crawlers do not crawl this site. Use ["*"] for all.
+blocked_user_agents = []
+
 [brand]
 # Accent color for links and buttons, as "#" plus six hex digits. Cress warns
 # below 4.5:1 contrast against white; check the result in your theme too.

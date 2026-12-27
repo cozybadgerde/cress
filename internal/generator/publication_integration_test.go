@@ -207,6 +207,42 @@ func TestBuildPublicationWithoutOrigin(t *testing.T) {
 	}
 }
 
+func TestBuildRobotsRulesAndInvalidRebuild(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml": "[site]\nhost = 'https://example.org'\npath = '/company/'\n" +
+			"[robots]\nblocked_user_agents = ['GPTBot']",
+		"content/index.md": "+++\ntitle = 'Home'\n+++",
+	})
+	if _, err := generator.Build(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	filename := filepath.Join(site, "public", "robots.txt")
+	before, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /company/\n" +
+		"\nSitemap: https://example.org/company/sitemap.xml\n"
+	if string(before) != want {
+		t.Fatalf("robots = %q; want %q", before, want)
+	}
+	if err := os.WriteFile(filepath.Join(site, "cress.toml"),
+		[]byte("[robots]\nblocked_user_agents = ['*', 'GPTBot']"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generator.Build(context.Background(), site); err == nil ||
+		!strings.Contains(err.Error(), "robots.blocked_user_agents") {
+		t.Fatalf("invalid robots configuration error = %v", err)
+	}
+	after, err := os.ReadFile(filename)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("previous robots = %q, error = %v", after, err)
+	}
+}
+
 func TestBuildPublicationCollisions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

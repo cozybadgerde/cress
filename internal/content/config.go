@@ -22,6 +22,7 @@ type Config struct {
 	FontSources       FontSources
 	StylesheetSources []string
 	SnippetSources    SnippetSources
+	BlockedUserAgents []string
 	Description       string
 	Image             *page.Image
 	Profile           map[string]any
@@ -59,7 +60,7 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, fmt.Errorf("cress.toml: parse configuration: %w", err)
 	}
 	input := fields{values: values, source: "cress.toml", kind: "configuration", warnings: &warnings}
-	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets", "styles")
+	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets", "styles", "robots")
 	var err error
 	if err := input.readSite(&config); err != nil {
 		return config, warnings, err
@@ -90,6 +91,10 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, err
 	}
 	if err := input.readSyntax(&config); err != nil {
+		return config, warnings, err
+	}
+	config.BlockedUserAgents, err = input.readBlockedUserAgents()
+	if err != nil {
 		return config, warnings, err
 	}
 	return config, warnings, nil
