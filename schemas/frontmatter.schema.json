@@ -83,7 +83,7 @@
     },
     "url": {
       "type": "string",
-      "pattern": "^([hH][tT][tT][pP][sS]?://[^/?#@\\s\\\\]+[^\\s\\\\]*|/([^/\\s\\\\][^\\s\\\\]*)?)$",
+      "pattern": "^([hH][tT][tT][pP][sS]?://[^/?#@\\s\\\\]+([/?#][^\\s\\\\]*)?|/([^/\\s\\\\][^\\s\\\\]*)?)$",
       "description": "Site-root path or HTTP/HTTPS URL; runtime also validates URL syntax, ports, and dot segments."
     },
     "image": {

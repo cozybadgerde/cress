@@ -51,19 +51,7 @@
       "properties": {
         "main": { "$ref": "#/$defs/links" },
         "footer": { "$ref": "#/$defs/links" },
-        "social": {
-          "type": "array",
-          "items": {
-            "allOf": [
-              { "$ref": "#/$defs/link" },
-              {
-                "properties": {
-                  "url": { "pattern": "^[hH][tT][tT][pP][sS]?://[^/?#@\\s\\\\]+([/?#][^\\s\\\\]*)?$" }
-                }
-              }
-            ]
-          }
-        }
+        "social": { "$ref": "#/$defs/links" }
       },
       "additionalProperties": true
     },

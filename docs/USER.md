@@ -136,9 +136,9 @@ Open `cress.toml`. Every setting has a comment explaining what it does.
   the description.
 - Adjust `[navigation]` when you add pages. Use published addresses such as
   `/about/`, not file names.
-- Add your social profiles to `[navigation] social` using a label and an
-  absolute HTTP or HTTPS URL. Built-in themes show them in the footer or
-  sidebar, depending on the theme and screen width.
+- Add links such as your social profiles or contact page to
+  `[navigation] social`. Built-in themes show them in the footer or sidebar,
+  depending on the theme and screen width.
 - Set `[site] host` to your public address, such as `https://example.org`,
   before you publish. Until then, Cress reminds you that it can't create
   canonical URLs, link previews, structured data, feeds, or a sitemap.
@@ -149,20 +149,21 @@ To change colors, the logo, fonts, or styles, or to add HTML for
 integrations such as statistics, see the
 [customization guide](CUSTOMIZE.md).
 
-For example, add social profiles in the order you want them shown:
+For example, add social links in the order you want them shown:
 
 ```toml
 [navigation]
 social = [
   { label = "Mastodon", url = "https://example.social/@yourname" },
+  { label = "Contact", url = "/contact/" },
 ]
 ```
 
 Use the existing `[navigation]` table in `cress.toml`, rather than adding a
-second one. Leave `social` empty or omit it to hide the social navigation.
-When both `[profile]` and `[site] host` are set, these URLs also appear in
-the home page's profile structured data as `sameAs`. Custom themes can choose
-whether to display social links.
+second one. Social links follow the same rules as other navigation links.
+Leave `social` empty or omit it to hide the social navigation. Custom themes
+can choose whether to display social links. These links do not add `sameAs`
+to profile structured data.
 
 ## Preview your changes
 

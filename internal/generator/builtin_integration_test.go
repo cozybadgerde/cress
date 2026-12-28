@@ -28,10 +28,10 @@ func TestSocialNavigationAcrossBuiltinThemes(t *testing.T) {
 		} {
 			t.Run(themeName+"/"+locale.language, func(t *testing.T) {
 				site := createSite(t, map[string]string{
-					"cress.toml": "[site]\nlanguage = '" + locale.language + "'\n[theme]\nname = '" + themeName +
+					"cress.toml": "[site]\nlanguage = '" + locale.language + "'\npath = '/company/'\n[theme]\nname = '" + themeName +
 						"'\n[navigation]\nfooter = [{label = 'Contact', url = '/contact/'}]\n" +
 						"social = [{label = '<First>', url = 'https://one.example/profile'}, " +
-						"{label = 'Second', url = 'https://two.example/profile'}]\n",
+						"{label = 'Second', url = '/social/?from=nav#links'}]\n",
 					"content/index.md": "+++\ntitle = 'Home'\n+++",
 				})
 				if _, err := generator.Build(context.Background(), site); err != nil {
@@ -44,8 +44,8 @@ func TestSocialNavigationAcrossBuiltinThemes(t *testing.T) {
 					}
 					html := string(data)
 					want := `<nav aria-label="` + locale.label + `"><ul><li><a href="https://one.example/profile">` +
-						`&lt;First&gt;</a></li><li><a href="https://two.example/profile">Second</a></li></ul></nav>`
-					if !strings.Contains(html, want) || !strings.Contains(html, `href="/contact/">Contact</a>`) {
+						`&lt;First&gt;</a></li><li><a href="/company/social/?from=nav#links">Second</a></li></ul></nav>`
+					if !strings.Contains(html, want) || !strings.Contains(html, `href="/company/contact/">Contact</a>`) {
 						t.Errorf("%s missing ordered social links or footer: %s", filename, html)
 					}
 					if themeName == "anemone" {

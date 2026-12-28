@@ -57,7 +57,7 @@ footer = [
   { label = "Privacy", url = "/privacy/" },
   { label = "Content tour", url = "/tour/" },
 ]
-# Add social profile links with a label and an absolute HTTP/HTTPS URL.
+# Social links use the same labels and URLs as the other navigation groups.
 social = []
 # External link example: { label = "Partner", url = "https://example.org/" }
 

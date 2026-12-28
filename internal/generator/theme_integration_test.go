@@ -85,7 +85,7 @@ func TestBuildSocialWithOlderTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(data)
-	if !strings.Contains(html, `"sameAs":["https://social.example/club"]`) ||
+	if !strings.Contains(html, `"name":"Club"`) || strings.Contains(html, `"sameAs"`) ||
 		strings.Contains(html, `<a href="https://social.example/club"`) {
 		t.Fatalf("older theme output = %s", html)
 	}

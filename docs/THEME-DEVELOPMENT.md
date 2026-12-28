@@ -188,7 +188,7 @@ most:
 | `.Site.Language` | The site language, such as `en`. |
 | `.Site.URL` | The home page address. |
 | `.Site.Navigation.Main`, `.Footer` | Ordered links with `Label` and `URL`. |
-| `.Site.Navigation.Social` | Ordered social links with plain-text `Label` and absolute HTTP/HTTPS `URL`. Empty when none are configured. |
+| `.Site.Navigation.Social` | Ordered social links with `Label` and `URL`. Empty when none are configured. |
 | `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and `Fonts` with prepared heading and body URLs. |
 | `.Site.Syntax.Highlight` | Whether syntax coloring is on. |
 | `.Site.Snippets.Head`, `.BodyEnd` | Trusted HTML fragments, in configured order. |

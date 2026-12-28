@@ -50,7 +50,7 @@ url = "https://example.social/@name"
 
 [[navigation.social]]
 label = "Other"
-url = "https://example.net/name"
+url = "/contact/?from=social#details"
 
 [theme.custom]
 title = { nested = ["kept", "as data"] }
@@ -75,7 +75,7 @@ per_page = 0
 				Footer: []page.Link{{Label: "Contact", URL: "/company/contact/"}},
 				Social: []page.Link{
 					{Label: "Mastodon", URL: "https://example.social/@name"},
-					{Label: "Other", URL: "https://example.net/name"},
+					{Label: "Other", URL: "/company/contact/?from=social#details"},
 				},
 			},
 			Custom: map[string]any{"title": map[string]any{"nested": []any{"kept", "as data"}}},

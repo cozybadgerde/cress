@@ -55,7 +55,7 @@ func TestProfileErrors(t *testing.T) {
 
 func TestSocialProfileData(t *testing.T) {
 	const social = "[navigation]\nsocial = [{label = 'One', url = 'https://one.example/profile'}, " +
-		"{label = 'Two', url = 'https://two.example/profile'}]\n"
+		"{label = 'Contact', url = '/contact/'}]\n"
 	for _, test := range []struct {
 		name, source string
 		wantProfile  bool
@@ -72,9 +72,8 @@ func TestSocialProfileData(t *testing.T) {
 			if len(config.Site.Navigation.Social) != 2 || (config.Profile != nil) != test.wantProfile {
 				t.Fatalf("navigation = %+v, profile = %#v", config.Site.Navigation.Social, config.Profile)
 			}
-			if test.wantProfile && !reflect.DeepEqual(config.Profile["sameAs"],
-				[]string{"https://one.example/profile", "https://two.example/profile"}) {
-				t.Fatalf("sameAs = %#v", config.Profile["sameAs"])
+			if _, exists := config.Profile["sameAs"]; exists {
+				t.Fatalf("unexpected sameAs in profile: %#v", config.Profile)
 			}
 		})
 	}
