@@ -59,12 +59,12 @@ func TestManifestAndCompatibility(t *testing.T) {
 			t.Errorf("version=%s warnings=%v error=%v", test.version, warnings, err)
 		}
 	}
-	manifest.Cress.Minimum = "1.2.0"
+	manifest.Cress.Minimum = "1.3.0"
 	if warnings, err := CheckCompatibility(manifest, "dev"); err != nil ||
-		len(warnings) != 1 || !strings.Contains(warnings[0], "1.2.0") {
-		t.Fatalf("development runtime rejected the latest release baseline: %v, %v", warnings, err)
+		len(warnings) != 1 || !strings.Contains(warnings[0], "1.3.0") {
+		t.Fatalf("development runtime rejected its compatibility baseline: %v, %v", warnings, err)
 	}
-	manifest.Cress.Minimum = "1.2.1"
+	manifest.Cress.Minimum = "1.3.1"
 	if _, err := CheckCompatibility(manifest, "dev"); err == nil {
 		t.Fatal("development runtime accepted a theme newer than its compatibility baseline")
 	}

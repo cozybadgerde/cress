@@ -50,7 +50,20 @@
       "type": "object",
       "properties": {
         "main": { "$ref": "#/$defs/links" },
-        "footer": { "$ref": "#/$defs/links" }
+        "footer": { "$ref": "#/$defs/links" },
+        "social": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/link" },
+              {
+                "properties": {
+                  "url": { "pattern": "^[hH][tT][tT][pP][sS]?://[^/?#@\\s\\\\]+([/?#][^\\s\\\\]*)?$" }
+                }
+              }
+            ]
+          }
+        }
       },
       "additionalProperties": true
     },
@@ -213,15 +226,16 @@
     },
     "links": {
       "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "label": { "$ref": "frontmatter.schema.json#/$defs/nonblank" },
-          "url": { "$ref": "frontmatter.schema.json#/$defs/url" }
-        },
-        "required": ["label", "url"],
-        "additionalProperties": true
-      }
+      "items": { "$ref": "#/$defs/link" }
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "label": { "$ref": "frontmatter.schema.json#/$defs/nonblank" },
+        "url": { "$ref": "frontmatter.schema.json#/$defs/url" }
+      },
+      "required": ["label", "url"],
+      "additionalProperties": true
     }
   }
 }

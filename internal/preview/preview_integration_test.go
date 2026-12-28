@@ -130,7 +130,7 @@ func TestPreviewReportsMissingTranslations(t *testing.T) {
 	site := t.TempDir()
 	writeSource(t, site, "cress.toml", "[site]\nhost = 'https://example.org'\nlanguage = 'es'\n")
 	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nHello")
-	address, _, stderr, _ := startTestPreview(t, Options{Directory: site, Version: "1.2.0", Port: 0}, generator.BuildPreview)
+	address, _, stderr, _ := startTestPreview(t, Options{Directory: site, Version: "1.3.0", Port: 0}, generator.BuildPreview)
 	waitFor(t, stderr, `language "es"; using English`)
 	status, body := getPage(t, address+"/")
 	if status != http.StatusOK || !strings.Contains(body, "Skip to content") {

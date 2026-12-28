@@ -31,8 +31,8 @@
 </head>
 <body>
   <a class="skip-link" href="#main">{{label "skip"}}</a>
-  {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo}}
-  <header class="site-header">
+  {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo .Site.Navigation.Social}}
+  <header class="site-header{{if not (or .Site.Title .Site.Navigation.Main .Site.Brand.Logo)}} social-only-header{{end}}">
     {{if or .Site.Title .Site.Brand.Logo}}
     <a class="identity" href="{{.Site.URL}}"{{if not .Site.Title}}{{with .Site.Brand.Logo}}{{if not .Alt}} aria-label="{{label "home"}}"{{end}}{{end}}{{end}}>
       {{with .Site.Brand.Logo}}<img class="logo" src="{{.URL}}" alt="{{if not $.Site.Title}}{{.Alt}}{{end}}">{{end}}
@@ -43,6 +43,11 @@
     <nav aria-label="{{label "main_navigation"}}">
       <ul>{{range .}}<li><a href="{{.URL}}"{{if eq .URL $.URL}} aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
     </nav>
+    {{end}}
+    {{with .Site.Navigation.Social}}
+    <div class="social-desktop">
+      {{template "social-navigation" .}}
+    </div>
     {{end}}
   </header>
   {{end}}
@@ -81,10 +86,15 @@
 {{end}}
 
 {{define "document-end"}}
-  {{if or .Site.Copyright .Site.Navigation.Footer}}
-  <footer class="site-footer">
+  {{if or .Site.Copyright .Site.Navigation.Footer .Site.Navigation.Social}}
+  <footer class="site-footer{{if not (or .Site.Copyright .Site.Navigation.Footer)}} social-only-footer{{end}}">
     {{with .Site.Navigation.Footer}}
     <nav aria-label="{{label "footer_navigation"}}"><ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul></nav>
+    {{end}}
+    {{with .Site.Navigation.Social}}
+    <div class="social-mobile">
+      {{template "social-navigation" .}}
+    </div>
     {{end}}
     {{with .Site.Copyright}}<p>{{.}}</p>{{end}}
   </footer>
@@ -92,6 +102,10 @@
   {{range .Site.Snippets.BodyEnd}}{{.}}{{end}}
 </body>
 </html>
+{{end}}
+
+{{define "social-navigation"}}
+    <nav aria-label="{{label "social_navigation"}}"><ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul></nav>
 {{end}}
 
 {{define "pagination"}}{{with .Pagination}}

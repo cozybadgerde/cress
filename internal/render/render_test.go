@@ -273,6 +273,7 @@ func TestPreparedMetadataAndPageTypes(t *testing.T) {
 			Navigation: page.Navigation{
 				Main:   []page.Link{{Label: "<First>", URL: "/company/first/"}, {Label: "Second", URL: "https://example.net/"}},
 				Footer: []page.Link{{Label: "<Footer>", URL: "/company/contact/"}},
+				Social: []page.Link{{Label: "<Social>", URL: "https://example.net/profile"}},
 			},
 			Custom: map[string]any{"raw": "<script>custom()</script>"},
 		},
@@ -290,6 +291,7 @@ func TestPreparedMetadataAndPageTypes(t *testing.T) {
 				`<img src="/company/photo.jpg" alt="&lt;Alternative&gt;">`,
 				`href="/company/">&lt;Business&gt;</a>`, `>&lt;First&gt;</a>`,
 				`href="https://example.net/"`, `>&lt;Footer&gt;</a>`,
+				`<nav aria-label="Social media"><ul><li><a href="https://example.net/profile">&lt;Social&gt;</a></li></ul></nav>`,
 				`<p>&lt;Copyright&gt;</p>`, `<p>Trusted body</p>`,
 			} {
 				if !strings.Contains(html, expected) {

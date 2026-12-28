@@ -172,10 +172,12 @@ shasum -a 256 --check --ignore-missing checksums.txt
 If anything passes that should fail, or fails that should pass, delete the
 release and investigate before announcing it.
 
-After publishing a stable release, update `developmentVersion` in
-[`internal/theme/manifest.go`](../internal/theme/manifest.go) to that version
-for subsequent development builds. Update the compatibility tests and run the
-checks. Prereleases do not change this baseline. The scaffold's minimum in
+Development builds use `developmentVersion` in
+[`internal/theme/manifest.go`](../internal/theme/manifest.go) as their theme
+compatibility baseline. Update it when development supports a newer release
+baseline, and update the compatibility tests and run the checks. The
+baseline checks declarations; it does not emulate another release. The
+scaffold's minimum in
 [`internal/theme/skeleton/theme.json`](../internal/theme/skeleton/theme.json)
 changes only when testing its compatibility warrants it.
 

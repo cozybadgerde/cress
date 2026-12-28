@@ -18,6 +18,90 @@ func initOptions(name string) scaffold.Options {
 	return options
 }
 
+func TestSocialNavigationAcrossBuiltinThemes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "clover", "anemone"} {
+		for _, locale := range []struct{ language, label string }{
+			{"en", "Social media"}, {"de", "Soziale Medien"},
+		} {
+			t.Run(themeName+"/"+locale.language, func(t *testing.T) {
+				site := createSite(t, map[string]string{
+					"cress.toml": "[site]\nlanguage = '" + locale.language + "'\n[theme]\nname = '" + themeName +
+						"'\n[navigation]\nfooter = [{label = 'Contact', url = '/contact/'}]\n" +
+						"social = [{label = '<First>', url = 'https://one.example/profile'}, " +
+						"{label = 'Second', url = 'https://two.example/profile'}]\n",
+					"content/index.md": "+++\ntitle = 'Home'\n+++",
+				})
+				if _, err := generator.Build(context.Background(), site); err != nil {
+					t.Fatal(err)
+				}
+				for _, filename := range []string{"index.html", "404.html"} {
+					data, err := os.ReadFile(filepath.Join(site, "public", filename))
+					if err != nil {
+						t.Fatal(err)
+					}
+					html := string(data)
+					want := `<nav aria-label="` + locale.label + `"><ul><li><a href="https://one.example/profile">` +
+						`&lt;First&gt;</a></li><li><a href="https://two.example/profile">Second</a></li></ul></nav>`
+					if !strings.Contains(html, want) || !strings.Contains(html, `href="/contact/">Contact</a>`) {
+						t.Errorf("%s missing ordered social links or footer: %s", filename, html)
+					}
+					if themeName == "anemone" {
+						if strings.Count(html, want) != 2 || !strings.Contains(html, `class="social-desktop"`) ||
+							!strings.Contains(html, `class="social-mobile"`) {
+							t.Errorf("%s missing responsive social placements", filename)
+						}
+					} else if strings.Count(html, want) != 1 {
+						t.Errorf("%s should contain one social navigation", filename)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestSocialNavigationWithoutOtherSiteElements(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "clover", "anemone"} {
+		for _, tc := range []struct {
+			name, social string
+			wantSocial   bool
+		}{
+			{"empty", "", false},
+			{"social only", "social = [{label = 'Profile', url = 'https://example.org/profile'}]\n", true},
+		} {
+			t.Run(themeName+"/"+tc.name, func(t *testing.T) {
+				site := createSite(t, map[string]string{
+					"cress.toml":       "[theme]\nname = '" + themeName + "'\n[navigation]\n" + tc.social,
+					"content/index.md": "+++\ntitle = 'Home'\n+++",
+				})
+				if _, err := generator.Build(context.Background(), site); err != nil {
+					t.Fatal(err)
+				}
+				for _, filename := range []string{"index.html", "404.html"} {
+					data, err := os.ReadFile(filepath.Join(site, "public", filename))
+					if err != nil {
+						t.Fatal(err)
+					}
+					html := string(data)
+					if strings.Contains(html, `href="https://example.org/profile"`) != tc.wantSocial ||
+						strings.Contains(html, `<footer `) != tc.wantSocial {
+						t.Errorf("%s has unexpected social navigation or footer", filename)
+					}
+					if themeName == "anemone" && tc.wantSocial &&
+						(!strings.Contains(html, `social-only-header`) || !strings.Contains(html, `social-only-footer`)) {
+						t.Errorf("%s missing social-only responsive layout", filename)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestAnemoneImageFreePagesAndLocalizedPrefix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

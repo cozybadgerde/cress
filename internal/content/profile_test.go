@@ -52,3 +52,30 @@ func TestProfileErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestSocialProfileData(t *testing.T) {
+	const social = "[navigation]\nsocial = [{label = 'One', url = 'https://one.example/profile'}, " +
+		"{label = 'Two', url = 'https://two.example/profile'}]\n"
+	for _, test := range []struct {
+		name, source string
+		wantProfile  bool
+	}{
+		{"profile and host", "[site]\nhost = 'https://example.org'\n[profile]\nname = 'Club'\n" + social, true},
+		{"without profile", "[site]\nhost = 'https://example.org'\n" + social, false},
+		{"without host", "[profile]\nname = 'Club'\n" + social, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			config, _, err := ParseConfig([]byte(test.source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(config.Site.Navigation.Social) != 2 || (config.Profile != nil) != test.wantProfile {
+				t.Fatalf("navigation = %+v, profile = %#v", config.Site.Navigation.Social, config.Profile)
+			}
+			if test.wantProfile && !reflect.DeepEqual(config.Profile["sameAs"],
+				[]string{"https://one.example/profile", "https://two.example/profile"}) {
+				t.Fatalf("sameAs = %#v", config.Profile["sameAs"])
+			}
+		})
+	}
+}

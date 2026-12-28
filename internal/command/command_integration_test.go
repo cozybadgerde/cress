@@ -164,14 +164,14 @@ func TestSiteInitUnsupportedLanguageWarns(t *testing.T) {
 	}
 	site := filepath.Join(t.TempDir(), "site")
 	var stdout, stderr bytes.Buffer
-	cmd := command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
+	cmd := command.NewCommand(command.Deps{Version: "1.3.0", Output: &stdout, Errors: &stderr})
 	if err := cmd.Run(context.Background(), []string{"cress", "site", "init", "--language", "es", site}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(stderr.String(), `language "es"; using English`) {
 		t.Fatalf("missing warning: %s", stderr.String())
 	}
-	cmd = command.NewCommand(command.Deps{Version: "1.2.0", Output: &stdout, Errors: &stderr})
+	cmd = command.NewCommand(command.Deps{Version: "1.3.0", Output: &stdout, Errors: &stderr})
 	if err := cmd.Run(context.Background(), []string{"cress", "site", "build", site}); err != nil {
 		t.Fatal(err)
 	}

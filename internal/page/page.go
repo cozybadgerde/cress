@@ -37,10 +37,11 @@ type Link struct {
 	URL   string
 }
 
-// Navigation holds ordered, prepared main and footer links.
+// Navigation holds ordered, prepared main, footer, and social links.
 type Navigation struct {
 	Main   []Link
 	Footer []Link
+	Social []Link
 }
 
 // Site contains prepared site presentation data, not raw configuration.

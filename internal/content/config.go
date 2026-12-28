@@ -205,6 +205,13 @@ func (input fields) readProfileSettings(config *Config) error {
 	if config.Image != nil {
 		profile["image"] = config.Image.Canonical
 	}
+	if len(config.Site.Navigation.Social) > 0 {
+		urls := make([]string, 0, len(config.Site.Navigation.Social))
+		for _, link := range config.Site.Navigation.Social {
+			urls = append(urls, link.URL)
+		}
+		profile["sameAs"] = urls
+	}
 	config.Profile = profile
 	return nil
 }
@@ -231,13 +238,27 @@ func (input fields) readNavigation(prefix string) (page.Navigation, error) {
 	if err != nil {
 		return prepared, err
 	}
-	navigation.warnUnknown("main", "footer")
+	navigation.warnUnknown("main", "footer", "social")
 	prepared.Main, err = navigation.readLinks("main", prefix)
 	if err != nil {
 		return prepared, err
 	}
 	prepared.Footer, err = navigation.readLinks("footer", prefix)
-	return prepared, err
+	if err != nil {
+		return prepared, err
+	}
+	prepared.Social, err = navigation.readLinks("social", prefix)
+	if err != nil {
+		return prepared, err
+	}
+	for index, link := range prepared.Social {
+		parsed, err := parseURL(link.URL)
+		if err != nil || !parsed.IsAbs() {
+			return prepared, navigation.invalidField(fmt.Sprintf("social[%d].url", index),
+				"must be an absolute HTTP/HTTPS URL")
+		}
+	}
+	return prepared, nil
 }
 
 func (input fields) readLinks(key, prefix string) ([]page.Link, error) {

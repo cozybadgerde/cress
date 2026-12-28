@@ -81,10 +81,18 @@
 {{end}}
 
 {{define "document-end"}}
-  {{if or .Site.Copyright .Site.Navigation.Footer}}
-  <footer class="site-footer">
+  {{if or .Site.Copyright .Site.Navigation.Footer .Site.Navigation.Social}}
+  <footer class="site-footer{{if .Site.Navigation.Social}} has-social{{end}}">
+    {{if .Site.Navigation.Social}}
+    {{with .Site.Title}}<p class="footer-title">{{.}}</p>{{end}}
+    <div class="footer-social">
+      {{with .Site.Navigation.Social}}
+      <nav aria-label="{{label "social_navigation"}}"><ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul></nav>
+      {{end}}
+    </div>
+    {{end}}
     {{with .Site.Navigation.Footer}}
-    <nav aria-label="{{label "footer_navigation"}}"><ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul></nav>
+    <nav class="footer-links" aria-label="{{label "footer_navigation"}}"><ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul></nav>
     {{end}}
     {{with .Site.Copyright}}<p>{{.}}</p>{{end}}
   </footer>

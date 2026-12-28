@@ -161,7 +161,7 @@ body_end = ["snippets/footer.html"]
 custom = ["static/css/overrides.css"]
 `,
 	})
-	if _, err := generator.BuildVersion(context.Background(), site, "1.2.0"); err != nil {
+	if _, err := generator.BuildVersion(context.Background(), site, "1.3.0"); err != nil {
 		t.Fatal(err)
 	}
 	checkOutput := func(root string) {
@@ -191,7 +191,7 @@ custom = ["static/css/overrides.css"]
 		}
 	}()
 	if _, err := generator.BuildPreview(context.Background(), generator.PreviewRequest{
-		Version: "1.2.0", IncludeSnippets: true, Session: session,
+		Version: "1.3.0", IncludeSnippets: true, Session: session,
 	}); err != nil {
 		t.Fatal(err)
 	}

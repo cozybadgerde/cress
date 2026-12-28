@@ -17,7 +17,9 @@ func TestBuildInitializedTheme(t *testing.T) {
 		t.Skip("skipping filesystem integration test")
 	}
 	site := createSite(t, map[string]string{
-		"cress.toml":         "[site]\nhost = 'https://example.org'\npath = '/company/'\n[theme]\nname = 'demo'\n[brand]\ncolor = '#123aBc'\nfavicon = '/favicon.svg'\n[brand.logo]\nsrc = '/logo.svg'\nalt = '<Logo>'",
+		"cress.toml": "[site]\nhost = 'https://example.org'\npath = '/company/'\n[theme]\nname = 'demo'\n" +
+			"[brand]\ncolor = '#123aBc'\nfavicon = '/favicon.svg'\n[brand.logo]\nsrc = '/logo.svg'\nalt = '<Logo>'\n" +
+			"[navigation]\nsocial = [{label = 'Social', url = 'https://social.example/club'}]",
 		"content/index.md":   "+++\ntitle = 'Home'\n+++\nBody",
 		"content/landing.md": "+++\ntitle = 'Landing'\ntype = 'landing'\n+++",
 		"content/list.md":    "+++\ntitle = 'List'\ntype = 'list'\n[list]\norder = 'title'\n+++",
@@ -39,6 +41,7 @@ func TestBuildInitializedTheme(t *testing.T) {
 	for _, want := range []string{
 		`href="/company/themes/demo/site.css"`, `name="theme-color" content="#123aBc"`,
 		`rel="icon" href="/company/favicon.svg"`, `src="/company/logo.svg" alt="&lt;Logo&gt;"`,
+		`<nav aria-label="Social media"><ul><li><a href="https://social.example/club">Social</a></li></ul></nav>`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("missing %q in %s", want, data)
@@ -55,6 +58,36 @@ func TestBuildInitializedTheme(t *testing.T) {
 	css, err := os.ReadFile(filepath.Join(site, "public", "themes", "demo", "site.css"))
 	if err != nil || len(css) == 0 {
 		t.Fatalf("public CSS missing: %v", err)
+	}
+}
+
+func TestBuildSocialWithOlderTheme(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml": "[site]\nhost = 'https://example.org'\n[profile]\nname = 'Club'\n" +
+			"[theme]\nname = 'legacy'\n[navigation]\nsocial = [{label = 'Social', url = 'https://social.example/club'}]\n",
+		"content/index.md":              "+++\ntitle = 'Home'\n+++",
+		"themes/legacy/theme.json":      `{"name":"legacy","version":"1.0.0","cress":{"minimum":"1.2.0","major":1}}`,
+		"themes/legacy/locales/en.toml": "not_found_title = 'Page not found'\nnot_found_message = 'Missing'\n",
+		"themes/legacy/templates/page.gohtml": `{{with .StructuredData}}<script type="application/ld+json">{{.}}</script>{{end}}` +
+			`<h1>{{.Title}}</h1>`,
+		"themes/legacy/templates/landing.gohtml": "<h1>{{.Title}}</h1>",
+		"themes/legacy/templates/list.gohtml":    "<h1>{{.Title}}</h1>",
+		"themes/legacy/templates/404.gohtml":     "<h1>{{.Title}}</h1>",
+	})
+	if _, err := generator.Build(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(site, "public", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(data)
+	if !strings.Contains(html, `"sameAs":["https://social.example/club"]`) ||
+		strings.Contains(html, `<a href="https://social.example/club"`) {
+		t.Fatalf("older theme output = %s", html)
 	}
 }
 
@@ -79,7 +112,7 @@ func TestBuildAndPreviewReportLabelFallbacks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := generator.BuildVersion(context.Background(), site, "1.2.0")
+	result, err := generator.BuildVersion(context.Background(), site, "1.3.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +145,7 @@ func TestBuildAndPreviewReportLabelFallbacks(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	result, err = generator.BuildPreview(context.Background(), generator.PreviewRequest{Version: "1.2.0", Session: session})
+	result, err = generator.BuildPreview(context.Background(), generator.PreviewRequest{Version: "1.3.0", Session: session})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +156,7 @@ func TestBuildAndPreviewReportLabelFallbacks(t *testing.T) {
 	if err := os.WriteFile(page, []byte(`{{label .Site.Title}}{{asset "missing.css"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	result, err = generator.BuildVersion(context.Background(), site, "1.2.0")
+	result, err = generator.BuildVersion(context.Background(), site, "1.3.0")
 	if err == nil || !strings.Contains(strings.Join(result.Warnings, "\n"), `label "unknown"`) {
 		t.Fatalf("failed build lost fallback warning: %+v, %v", result, err)
 	}
@@ -158,7 +191,7 @@ func TestThemeErrorsPreserveOutput(t *testing.T) {
 				case "manifest":
 					write("theme.json", `{"name":null}`)
 				case "incompatible":
-					write("theme.json", `{"name":"demo","version":"1.0.0","cress":{"minimum":"1.3.0","major":1}}`)
+					write("theme.json", `{"name":"demo","version":"1.0.0","cress":{"minimum":"1.4.0","major":1}}`)
 				case "name":
 					write("theme.json", `{"name":"other","version":"1.0.0","cress":{"minimum":"1.0.0","major":1}}`)
 				case "template":
@@ -180,7 +213,7 @@ func TestThemeErrorsPreserveOutput(t *testing.T) {
 					}
 				}
 			}
-			if _, err := generator.BuildVersion(context.Background(), site, "1.2.0"); err == nil {
+			if _, err := generator.BuildVersion(context.Background(), site, "1.3.0"); err == nil {
 				t.Fatal("invalid local theme accepted")
 			}
 			previous, err := os.ReadFile(filepath.Join(site, "public", "keep.txt"))
@@ -219,7 +252,7 @@ func TestExactThemeLabelsAndAssetCollisions(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		_, err := generator.BuildVersion(context.Background(), site, "1.1.0")
+		_, err := generator.BuildVersion(context.Background(), site, "1.3.0")
 		if collision {
 			if err == nil || !strings.Contains(err.Error(), "collision") || !strings.Contains(err.Error(), "theme demo/public/site.css") {
 				t.Fatalf("collision=%v", err)

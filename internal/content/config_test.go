@@ -44,6 +44,14 @@ url = "https://example.net/"
 label = "Contact"
 url = "/contact/"
 
+[[navigation.social]]
+label = "Mastodon"
+url = "https://example.social/@name"
+
+[[navigation.social]]
+label = "Other"
+url = "https://example.net/name"
+
 [theme.custom]
 title = { nested = ["kept", "as data"] }
 
@@ -65,6 +73,10 @@ per_page = 0
 					{Label: "External", URL: "https://example.net/"},
 				},
 				Footer: []page.Link{{Label: "Contact", URL: "/company/contact/"}},
+				Social: []page.Link{
+					{Label: "Mastodon", URL: "https://example.social/@name"},
+					{Label: "Other", URL: "https://example.net/name"},
+				},
 			},
 			Custom: map[string]any{"title": map[string]any{"nested": []any{"kept", "as data"}}},
 			Syntax: page.Syntax{Highlight: true},

@@ -100,9 +100,9 @@ why instead. Symlinks and special files anywhere in a theme fail too.
 - Cress loads the theme only if its major version equals `cress.major` and it
   is at least `cress.minimum`. A prerelease such as `1.2.0-rc.1` doesn't meet
   a minimum of `1.2.0`.
-- Development builds of Cress report `dev` and check against the latest
-  stable release as their [baseline](../internal/theme/manifest.go), with a
-  warning.
+- Development builds of Cress report `dev` and check against the current
+  development [baseline](../internal/theme/manifest.go), with a warning.
+  The baseline can be newer than the latest stable release.
 - Unknown fields produce a warning. Invalid known fields fail.
 
 The [manifest schema](../schemas/theme.schema.json) lists the allowed values.
@@ -188,6 +188,7 @@ most:
 | `.Site.Language` | The site language, such as `en`. |
 | `.Site.URL` | The home page address. |
 | `.Site.Navigation.Main`, `.Footer` | Ordered links with `Label` and `URL`. |
+| `.Site.Navigation.Social` | Ordered social links with plain-text `Label` and absolute HTTP/HTTPS `URL`. Empty when none are configured. |
 | `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and `Fonts` with prepared heading and body URLs. |
 | `.Site.Syntax.Highlight` | Whether syntax coloring is on. |
 | `.Site.Snippets.Head`, `.BodyEnd` | Trusted HTML fragments, in configured order. |
@@ -206,6 +207,8 @@ Templates receive prepared values:
   unchanged.
 - URLs already include the prefix, dates are validated, and descriptions are
   inherited. Don't rebuild or reinterpret them.
+- Social links are prepared site data. Render them in order when your theme
+  presents them; don't infer services or select links in the template.
 - Show `.Entries` in the given order. Entries have the same fields as pages,
   but no body.
 - Render pagination. A long list is split into numbered pages, and
