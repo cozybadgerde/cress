@@ -187,6 +187,7 @@ most:
 | `.Site.Title`, `.Site.Copyright` | Site identity, possibly empty. |
 | `.Site.Language` | The site language, such as `en`. |
 | `.Site.URL` | The home page address. |
+| `.Site.Notice` | Optional trusted HTML for one notice paragraph, or empty. |
 | `.Site.Navigation.Main`, `.Footer` | Ordered links with `Label` and `URL`. |
 | `.Site.Navigation.Social` | Ordered social links with `Label` and `URL`. Empty when none are configured. |
 | `.Site.Brand` | Optional `Color`, `Favicon`, `Logo`, and `Fonts` with prepared heading and body URLs. |
@@ -209,6 +210,9 @@ Templates receive prepared values:
   inherited. Don't rebuild or reinterpret them.
 - Social links are prepared site data. Render them in order when your theme
   presents them; don't infer services or select links in the template.
+- `.Site.Notice` contains prepared inline Markdown, including trusted authored
+  HTML, without a paragraph wrapper. Render it on every page, including 404.
+  Leave the notice out when it is empty; don't schedule it in the theme.
 - Show `.Entries` in the given order. Entries have the same fields as pages,
   but no body.
 - Render pagination. A long list is split into numbered pages, and

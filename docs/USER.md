@@ -165,6 +165,21 @@ Leave `social` empty or omit it to hide the social navigation. Custom themes
 can choose whether to display social links. These links do not add `sameAs`
 to profile structured data.
 
+To show a notice on every page, add a `[notice]` table:
+
+```toml
+[notice]
+message = "Closed for holidays. [See opening hours](/hours/)."
+```
+
+The message must be one nonblank paragraph of inline Markdown. Links use
+site-root paths or absolute HTTP/HTTPS URLs, as navigation links do. Markdown
+images and block elements such as lists and headings are not supported.
+Authored HTML remains trusted and its URLs are not rewritten.
+Remove the table and rebuild and republish the site to remove the notice.
+There is no automatic scheduling. Built-in themes show the notice on every
+page, including the 404 page. A custom theme must support notices to show it.
+
 ## Preview your changes
 
 ```sh

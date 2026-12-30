@@ -50,6 +50,7 @@ type Site struct {
 	Copyright   string
 	Language    string
 	URL         string
+	Notice      template.HTML
 	Navigation  Navigation
 	Custom      map[string]any
 	Brand       Brand

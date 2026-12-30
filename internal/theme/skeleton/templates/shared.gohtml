@@ -40,6 +40,7 @@
   {{range .Site.Snippets.Head}}{{.}}{{end}}
 </head>
 <body>
+  {{with .Site.Notice}}<div class="site-notice"><p>{{.}}</p></div>{{end}}
   {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo}}
   <header>
     {{if .Site.Title}}<a href="{{.Site.URL}}">{{.Site.Title}}</a>{{end}}

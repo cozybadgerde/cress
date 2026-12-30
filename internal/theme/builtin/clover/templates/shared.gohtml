@@ -31,6 +31,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">{{label "skip"}}</a>
+  {{with .Site.Notice}}<div class="site-notice"><p>{{.}}</p></div>{{end}}
   {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo}}
   <header class="site-header">
     {{if or .Site.Title .Site.Brand.Logo}}

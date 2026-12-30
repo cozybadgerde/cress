@@ -60,9 +60,13 @@ func ParseConfig(source []byte) (Config, []string, error) {
 		return config, warnings, fmt.Errorf("cress.toml: parse configuration: %w", err)
 	}
 	input := fields{values: values, source: "cress.toml", kind: "configuration", warnings: &warnings}
-	input.warnUnknown("site", "navigation", "theme", "syntax", "brand", "profile", "list", "snippets", "styles", "robots")
+	input.warnUnknown("site", "navigation", "notice", "theme", "syntax", "brand", "profile", "list", "snippets", "styles", "robots")
 	var err error
 	if err := input.readSite(&config); err != nil {
+		return config, warnings, err
+	}
+	config.Site.Notice, err = input.readNotice(config.Site.URL)
+	if err != nil {
 		return config, warnings, err
 	}
 	config.Site.Navigation, err = input.readNavigation(config.Site.URL)

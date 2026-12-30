@@ -18,6 +18,36 @@ func initOptions(name string) scaffold.Options {
 	return options
 }
 
+func TestNoticeAcrossBuiltinThemes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "clover", "anemone"} {
+		t.Run(themeName, func(t *testing.T) {
+			site := createSite(t, map[string]string{
+				"cress.toml": "[site]\ntitle = 'Site'\npath = '/company/'\n[theme]\nname = '" + themeName +
+					"'\n[notice]\nmessage = 'Closed. [Hours](/hours/)'\n",
+				"content/index.md": "+++\ntitle = 'Home'\n+++",
+				"content/about.md": "+++\ntitle = 'About'\n+++",
+			})
+			if _, err := generator.Build(context.Background(), site); err != nil {
+				t.Fatal(err)
+			}
+			for _, filename := range []string{"index.html", "about/index.html", "404.html"} {
+				data, err := os.ReadFile(filepath.Join(site, "public", filename))
+				if err != nil {
+					t.Fatal(err)
+				}
+				html := string(data)
+				want := `<div class="site-notice"><p>Closed. <a href="/company/hours/">Hours</a></p></div>`
+				if strings.Count(html, want) != 1 || strings.Index(html, want) > strings.Index(html, `<header class="site-header"`) {
+					t.Errorf("%s missing notice before the header: %s", filename, html)
+				}
+			}
+		})
+	}
+}
+
 func TestSocialNavigationAcrossBuiltinThemes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

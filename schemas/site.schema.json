@@ -55,6 +55,17 @@
       },
       "additionalProperties": true
     },
+    "notice": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "frontmatter.schema.json#/$defs/nonblank",
+          "description": "One paragraph of inline Markdown; runtime validates the content and link destinations."
+        }
+      },
+      "required": ["message"],
+      "additionalProperties": true
+    },
     "syntax": {
       "type": "object",
       "properties": {

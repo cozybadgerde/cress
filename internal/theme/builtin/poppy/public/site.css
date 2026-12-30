@@ -32,6 +32,9 @@ a:focus-visible, [tabindex]:focus-visible {
 .skip-link { position: absolute; top: 1rem; left: 1rem; padding: .75rem; background: var(--background); z-index: 1; }
 main:focus-visible { outline-width: 2px; outline-offset: -2px; }
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.site-notice { width: min(calc(100% - 2 * var(--gutter)), calc(var(--content-width) - 2 * var(--gutter))); margin: clamp(1rem, 3vw, 1.5rem) auto 0; padding: .875rem 1rem; background: var(--surface); }
+.site-notice p { margin: 0; }
+.site-notice a { color: var(--text); }
 .site-header, .site-footer { max-width: var(--content-width); margin: auto; padding: 2rem var(--gutter); }
 .site-header { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; align-items: center; justify-content: space-between; }
 .identity { display: flex; width: fit-content; max-width: 100%; min-height: 2.75rem; align-items: center; gap: 1rem; }

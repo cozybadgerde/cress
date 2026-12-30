@@ -48,6 +48,8 @@ Maintainers choose navigation and site identity, including branding and
 language. Cress provides built-in themes for different kinds of businesses
 and supports locally supplied themes and customization.
 
+Maintainers can publish a manually managed notice across a site.
+
 Published sites include the information needed for search engines, shared
 links, and feed readers. Generated files can be served at a domain root or
 under a path on a static host.

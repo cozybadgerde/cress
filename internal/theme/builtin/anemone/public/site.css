@@ -29,6 +29,9 @@ a:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--text); outl
 main:focus-visible { outline-width: 2px; outline-offset: -2px; }
 .skip-link { position: absolute; top: 1rem; left: 1rem; padding: .75rem; background: var(--background); z-index: 1; }
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.site-notice { padding: .875rem 0; border-bottom: 1px solid var(--border); }
+.site-notice p { margin: 0; }
+.site-notice a { color: var(--text); }
 .site-header { padding: 2rem 0; border-bottom: 1px solid var(--border); }
 .identity { display: flex; width: fit-content; max-width: 100%; min-height: 2.75rem; align-items: center; gap: 1rem; color: var(--text); }
 .site-title { min-width: 0; font: 1.5rem/1.3 var(--brand-font-heading, Georgia, "Times New Roman", serif); }
@@ -127,6 +130,8 @@ input[type="checkbox"] { accent-color: var(--text); }
 @media (min-width: 60rem) {
   body:has(.site-header) { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); column-gap: var(--gutter); }
   .site-header { grid-column: 1; grid-row: 1; align-self: start; border: 0; padding: 4rem 1.5rem 3rem 0; }
+  body:has(.site-header) .site-notice { grid-column: 1 / -1; grid-row: 1; }
+  body:has(.site-notice) .site-header, body:has(.site-header):has(.site-notice) main { grid-row: 2; }
   .identity { align-items: center; }
   .site-title { font-size: 1.75rem; }
   .site-header nav { margin-top: 2.5rem; }

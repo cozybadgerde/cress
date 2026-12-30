@@ -19,6 +19,7 @@ func TestBuildInitializedTheme(t *testing.T) {
 	site := createSite(t, map[string]string{
 		"cress.toml": "[site]\nhost = 'https://example.org'\npath = '/company/'\n[theme]\nname = 'demo'\n" +
 			"[brand]\ncolor = '#123aBc'\nfavicon = '/favicon.svg'\n[brand.logo]\nsrc = '/logo.svg'\nalt = '<Logo>'\n" +
+			"[notice]\nmessage = 'Closed. [Hours](/hours/)'\n" +
 			"[navigation]\nsocial = [{label = 'Social', url = 'https://social.example/club'}]",
 		"content/index.md":   "+++\ntitle = 'Home'\n+++\nBody",
 		"content/landing.md": "+++\ntitle = 'Landing'\ntype = 'landing'\n+++",
@@ -42,10 +43,15 @@ func TestBuildInitializedTheme(t *testing.T) {
 		`href="/company/themes/demo/site.css"`, `name="theme-color" content="#123aBc"`,
 		`rel="icon" href="/company/favicon.svg"`, `src="/company/logo.svg" alt="&lt;Logo&gt;"`,
 		`<nav aria-label="Social media"><ul><li><a href="https://social.example/club">Social</a></li></ul></nav>`,
+		`<div class="site-notice"><p>Closed. <a href="/company/hours/">Hours</a></p></div>`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("missing %q in %s", want, data)
 		}
+	}
+	notFound, err := os.ReadFile(filepath.Join(site, "public", "404.html"))
+	if err != nil || !strings.Contains(string(notFound), `<div class="site-notice"><p>Closed. <a href="/company/hours/">Hours</a></p></div>`) {
+		t.Fatalf("notice missing from initialized theme's 404 page: %s, %v", notFound, err)
 	}
 	for _, private := range []string{
 		"themes/demo/theme.json", "themes/demo/templates/page.gohtml",
@@ -67,6 +73,7 @@ func TestBuildSocialWithOlderTheme(t *testing.T) {
 	}
 	site := createSite(t, map[string]string{
 		"cress.toml": "[site]\nhost = 'https://example.org'\n[profile]\nname = 'Club'\n" +
+			"[notice]\nmessage = 'Closed for holidays.'\n" +
 			"[theme]\nname = 'legacy'\n[navigation]\nsocial = [{label = 'Social', url = 'https://social.example/club'}]\n",
 		"content/index.md":              "+++\ntitle = 'Home'\n+++",
 		"themes/legacy/theme.json":      `{"name":"legacy","version":"1.0.0","cress":{"minimum":"1.2.0","major":1}}`,
@@ -85,7 +92,7 @@ func TestBuildSocialWithOlderTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(data)
-	if !strings.Contains(html, `"name":"Club"`) || strings.Contains(html, `"sameAs"`) ||
+	if !strings.Contains(html, `"name":"Club"`) || strings.Contains(html, `"sameAs"`) || strings.Contains(html, "Closed for holidays.") ||
 		strings.Contains(html, `<a href="https://social.example/club"`) {
 		t.Fatalf("older theme output = %s", html)
 	}

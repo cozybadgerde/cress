@@ -22,6 +22,9 @@ a:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--text); outl
 main:focus-visible { outline-width: 2px; outline-offset: -2px; }
 .skip-link { position: absolute; top: 1rem; left: 1rem; padding: .75rem; background: var(--background); z-index: 1; }
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.site-notice { padding: .875rem max(var(--gutter), calc((100% - var(--content-width)) / 2 + var(--gutter))); background: var(--surface); border-bottom: 1px solid var(--border); }
+.site-notice p { margin: 0; }
+.site-notice a { color: var(--text); }
 .site-header, .site-footer { padding: 1.5rem max(var(--gutter), calc((100% - var(--content-width)) / 2 + var(--gutter))); background: var(--surface); }
 .site-header a, .site-footer a { color: var(--text); }
 .site-header { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: center; justify-content: space-between; padding-block: 1rem; }

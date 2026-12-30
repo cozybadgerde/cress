@@ -138,6 +138,33 @@ func TestPreviewReportsMissingTranslations(t *testing.T) {
 	}
 }
 
+func TestPreviewNoticeRebuilds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	site := t.TempDir()
+	writeSource(t, site, "cress.toml", "[site]\ntitle = 'Site'\n[notice]\nmessage = 'Original notice'\n")
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nHello")
+	address, _, stderr, _ := startTestPreview(t, Options{Directory: site, Version: "1.3.0", Port: 0}, generator.BuildPreview)
+	awaitBody(t, address+"/", "Original notice")
+
+	writeSource(t, site, "cress.toml", "[site]\ntitle = 'Site'\n[notice]\nmessage = ' '\n")
+	waitFor(t, stderr, "notice.message must be a nonempty string")
+	_, body := getPage(t, address+"/")
+	if !strings.Contains(body, "Original notice") {
+		t.Fatalf("invalid notice replaced the last successful output: %s", body)
+	}
+
+	writeSource(t, site, "cress.toml", "[site]\ntitle = 'Site'\n[notice]\nmessage = 'Updated notice'\n")
+	awaitBody(t, address+"/", "Updated notice")
+	writeSource(t, site, "cress.toml", "[site]\ntitle = 'No notice site'\n")
+	awaitBody(t, address+"/", "No notice site")
+	_, body = getPage(t, address+"/")
+	if strings.Contains(body, `class="site-notice"`) {
+		t.Fatalf("removed notice remains in preview: %s", body)
+	}
+}
+
 func TestPreviewSessionsWatchRetryAndIsolation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem and HTTP integration test")

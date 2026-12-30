@@ -61,6 +61,10 @@ footer = [
 social = []
 # External link example: { label = "Partner", url = "https://example.org/" }
 
+# Show a notice on every page until you remove it and rebuild.
+# [notice]
+# message = "Closed for holidays. [See opening hours](/hours/)."
+
 [syntax]
 # Color code blocks by language. Set to false for plain code. Default: true.
 highlight = true
