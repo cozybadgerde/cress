@@ -28,6 +28,8 @@ main:focus-visible { outline-width: 2px; outline-offset: -2px; }
 .site-header, .site-footer { padding: 1.5rem max(var(--gutter), calc((100% - var(--content-width)) / 2 + var(--gutter))); background: var(--surface); }
 .site-header a, .site-footer a { color: var(--text); }
 .site-header { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: center; justify-content: space-between; padding-block: 1rem; }
+.back-to-top { max-width: var(--content-width); margin: 0 auto; padding: 0 var(--gutter) 1.5rem; text-align: right; }
+.back-to-top a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .site-footer.has-social { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2rem; padding-block: 2.5rem; }
 .footer-title { margin: 0; font-size: 1.25rem; font-weight: 650; }
 .footer-group-title { margin: 0 0 .5rem; font-weight: 650; }

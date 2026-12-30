@@ -93,6 +93,9 @@ figcaption, .image-caption { margin: .5rem 0 0; color: var(--muted); font-size: 
 .focus-bottom-left { object-position: 33% 67%; }
 .focus-bottom-right { object-position: 67% 67%; }
 .entries .title-image img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; }
+.back-to-top { max-width: var(--content-width); margin: 0 auto; padding: 0 var(--gutter) 2rem; text-align: center; }
+.back-to-top a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1rem; border: 2px solid var(--link); border-radius: 999px; font-size: .9375rem; font-weight: 600; text-decoration: none; }
+.back-to-top a:hover { background: var(--link); color: var(--background); }
 .site-footer { border-top: 1px solid var(--border); }
 .site-footer.has-social { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2rem; }
 .has-social > .footer-title { grid-column: 1 / -1; margin: 0; font-family: var(--brand-font-heading, system-ui, sans-serif); font-weight: 700; line-height: 1.2; }

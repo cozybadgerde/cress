@@ -29,7 +29,7 @@
   {{range .Site.Stylesheets}}<link rel="stylesheet" href="{{.}}">{{end}}
   {{range .Site.Snippets.Head}}{{.}}{{end}}
 </head>
-<body>
+<body id="cress-top">
   <a class="skip-link" href="#main">{{label "skip"}}</a>
   {{with .Site.Notice}}<div class="site-notice"><p>{{.}}</p></div>{{end}}
   {{if or .Site.Title .Site.Navigation.Main .Site.Brand.Logo .Site.Navigation.Social}}
@@ -87,6 +87,7 @@
 {{end}}
 
 {{define "document-end"}}
+  <div class="back-to-top"><a href="#cress-top">{{label "back_to_top"}}</a></div>
   {{if or .Site.Copyright .Site.Navigation.Footer .Site.Navigation.Social}}
   <footer class="site-footer{{if not (or .Site.Copyright .Site.Navigation.Footer)}} social-only-footer{{end}}">
     {{with .Site.Navigation.Footer}}

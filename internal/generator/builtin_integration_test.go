@@ -18,6 +18,48 @@ func initOptions(name string) scaffold.Options {
 	return options
 }
 
+func TestBackToTopAcrossBuiltinThemes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "clover", "anemone"} {
+		for _, tc := range []struct {
+			language, label, footer string
+		}{
+			{"en", "Back to top", "[navigation]\nfooter = [{label = 'Contact', url = '/contact/'}]\n"},
+			{"de", "Zurück nach oben", ""},
+		} {
+			t.Run(themeName+"/"+tc.language, func(t *testing.T) {
+				site := createSite(t, map[string]string{
+					"cress.toml": "[site]\nlanguage = '" + tc.language + "'\npath = '/company/'\n[theme]\nname = '" +
+						themeName + "'\n" + tc.footer,
+					"content/index.md": "+++\ntitle = 'Home'\n+++",
+					"content/about.md": "+++\ntitle = 'About'\n+++",
+				})
+				if _, err := generator.Build(context.Background(), site); err != nil {
+					t.Fatal(err)
+				}
+				for _, filename := range []string{"index.html", "about/index.html", "404.html"} {
+					data, err := os.ReadFile(filepath.Join(site, "public", filename))
+					if err != nil {
+						t.Fatal(err)
+					}
+					html := string(data)
+					link := `<a href="#cress-top">` + tc.label + `</a>`
+					position := strings.Index(html, link)
+					if strings.Count(html, `<body id="cress-top">`) != 1 || strings.Count(html, link) != 1 ||
+						position < strings.Index(html, "</main>") {
+						t.Errorf("%s missing back-to-top link after content", filename)
+					}
+					if footer := strings.Index(html, `<footer `); footer >= 0 && position > footer {
+						t.Errorf("%s back-to-top link follows footer", filename)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestNoticeAcrossBuiltinThemes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")
