@@ -30,13 +30,14 @@ const (
 
 // Options fixes draft and snippet visibility and terminal destinations.
 type Options struct {
-	Directory       string
-	Version         string
-	Drafts          bool
-	IncludeSnippets bool
-	Port            int
-	Output          io.Writer
-	Errors          io.Writer
+	Directory                        string
+	Version                          string
+	DevelopmentCompatibilityOverride *string
+	Drafts                           bool
+	IncludeSnippets                  bool
+	Port                             int
+	Output                           io.Writer
+	Errors                           io.Writer
 }
 
 // Run serves isolated output until cancellation or a fatal preview failure.
@@ -154,7 +155,8 @@ func startRuntime(ctx context.Context, options Options, build buildFunc, site st
 	runtime.pages = &pageServer{}
 	request := generator.PreviewRequest{
 		Version: options.Version, Drafts: options.Drafts,
-		IncludeSnippets: options.IncludeSnippets, Session: session,
+		DevelopmentCompatibilityOverride: options.DevelopmentCompatibilityOverride,
+		IncludeSnippets:                  options.IncludeSnippets, Session: session,
 	}
 	result, err := build(ctx, request)
 	runtime.shown.add(result.Warnings)

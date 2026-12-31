@@ -71,6 +71,53 @@ func TestBuildCommand(t *testing.T) {
 	}
 }
 
+func TestDevelopmentCompatibilityOverrideCommands(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, test := range []struct {
+		name, runtime, override, action, wantWarning, wantError string
+	}{
+		{"build override", "dev", "1.4.0", "build", "1.4.0 (development compatibility override)", ""},
+		{"preview override", "dev", "1.4.0", "preview", "1.4.0 (development compatibility override)", ""},
+		{"build invalid", "dev", "", "build", "", "CRESS_DEV_COMPAT_VERSION"},
+		{"preview invalid", "dev", "v1.3.0", "preview", "", "CRESS_DEV_COMPAT_VERSION"},
+		{"release build", "1.3.0", "invalid", "build", "", ""},
+		{"release preview", "1.3.0", "invalid", "preview", "", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("CRESS_DEV_COMPAT_VERSION", test.override)
+			site := t.TempDir()
+			if err := os.Mkdir(filepath.Join(site, "content"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(site, "content", "index.md"), []byte("+++\ntitle = 'Home'\n+++\nHello"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			stdout := &previewStartupWriter{cancel: cancel}
+			var stderr bytes.Buffer
+			cmd := command.NewCommand(command.Deps{Version: test.runtime, Output: stdout, Errors: &stderr})
+			args := []string{"cress", "site", test.action}
+			if test.action == "preview" {
+				args = append(args, "--port", "0")
+			}
+			err := cmd.Run(ctx, append(args, site))
+			if (err != nil) != (test.wantError != "") ||
+				(err != nil && !strings.Contains(err.Error(), test.wantError)) {
+				t.Fatalf("command error = %v, want %q", err, test.wantError)
+			}
+			if test.wantWarning != "" && !strings.Contains(stderr.String(), test.wantWarning) {
+				t.Fatalf("missing warning %q in %q", test.wantWarning, stderr.String())
+			}
+			if test.runtime != "dev" && strings.Contains(stderr.String(), "development compatibility override") {
+				t.Fatalf("release reported development override: %s", stderr.String())
+			}
+		})
+	}
+}
+
 func TestSiteInitCommand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

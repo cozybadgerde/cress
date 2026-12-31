@@ -29,6 +29,17 @@ func Build(ctx context.Context, directory string) (Result, error) {
 
 // BuildVersion validates named themes against the executable's runtime version.
 func BuildVersion(ctx context.Context, directory, version string) (result Result, buildErr error) {
+	return BuildWithOptions(ctx, directory, BuildOptions{Version: version})
+}
+
+// BuildOptions selects the runtime and optional development compatibility baseline.
+type BuildOptions struct {
+	Version                          string
+	DevelopmentCompatibilityOverride *string
+}
+
+// BuildWithOptions builds using the supplied runtime compatibility settings.
+func BuildWithOptions(ctx context.Context, directory string, options BuildOptions) (result Result, buildErr error) {
 	site, err := ResolveSite(directory)
 	if err != nil {
 		return result, err
@@ -38,7 +49,9 @@ func BuildVersion(ctx context.Context, directory, version string) (result Result
 		return result, err
 	}
 	defer func() { buildErr = errors.Join(buildErr, writer.Close()) }()
-	return generate(ctx, buildRequest{site: site, version: version, writer: writer})
+	return generate(ctx, buildRequest{
+		site: site, version: options.Version, developmentCompatibilityOverride: options.DevelopmentCompatibilityOverride, writer: writer,
+	})
 }
 
 // ResolveSite returns the absolute, symlink-free path of a site directory.
@@ -73,10 +86,11 @@ func ResolveSite(directory string) (string, error) {
 
 // PreviewRequest fixes the target and preview content visibility for one session.
 type PreviewRequest struct {
-	Version         string
-	Drafts          bool
-	IncludeSnippets bool
-	Session         *output.Session
+	Version                          string
+	DevelopmentCompatibilityOverride *string
+	Drafts                           bool
+	IncludeSnippets                  bool
+	Session                          *output.Session
 }
 
 // PreviewSnippetSources returns configured snippet paths for preview watching.
@@ -97,7 +111,8 @@ func BuildPreview(ctx context.Context, request PreviewRequest) (result Result, b
 		var err error
 		result, err = generate(ctx, buildRequest{
 			site: request.Session.Site(), version: request.Version, drafts: request.Drafts,
-			includeSnippets: request.IncludeSnippets, preview: true, writer: writer,
+			developmentCompatibilityOverride: request.DevelopmentCompatibilityOverride,
+			includeSnippets:                  request.IncludeSnippets, preview: true, writer: writer,
 		})
 		return err
 	})
@@ -106,12 +121,13 @@ func BuildPreview(ctx context.Context, request PreviewRequest) (result Result, b
 }
 
 type buildRequest struct {
-	site            string
-	version         string
-	drafts          bool
-	includeSnippets bool
-	preview         bool
-	writer          *output.Writer
+	site                             string
+	version                          string
+	developmentCompatibilityOverride *string
+	drafts                           bool
+	includeSnippets                  bool
+	preview                          bool
+	writer                           *output.Writer
 }
 
 func generate(ctx context.Context, request buildRequest) (result Result, buildErr error) {
@@ -134,6 +150,7 @@ func generate(ctx context.Context, request buildRequest) (result Result, buildEr
 
 	pkg, diagnostics, err := theme.Load(ctx, theme.Request{
 		Site: site, Name: config.Theme, Language: config.Site.Language, Prefix: config.Site.URL, Version: request.version,
+		DevelopmentCompatibilityOverride: request.developmentCompatibilityOverride,
 	})
 	result.Warnings = append(result.Warnings, diagnostics...)
 	if err != nil {

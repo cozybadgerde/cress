@@ -21,6 +21,7 @@ import (
 )
 
 const directoryArgsUsage = "[directory]"
+const developmentCompatibilityEnv = "CRESS_DEV_COMPAT_VERSION"
 
 // Deps supplies version information and command I/O.
 type Deps struct {
@@ -176,12 +177,17 @@ func previewSite(ctx context.Context, command *cli.Command) error {
 	if command.Args().Present() {
 		directory = command.Args().First()
 	}
+	override, err := readDevelopmentCompatibilityOverride(command.Root().Version)
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return preview.Run(ctx, preview.Options{
 		Directory: directory, Version: command.Root().Version, Drafts: command.Bool("include-drafts"),
-		IncludeSnippets: command.Bool("include-snippets"),
-		Port:            command.Int("port"), Output: command.Root().Writer, Errors: command.Root().ErrWriter,
+		DevelopmentCompatibilityOverride: override,
+		IncludeSnippets:                  command.Bool("include-snippets"),
+		Port:                             command.Int("port"), Output: command.Root().Writer, Errors: command.Root().ErrWriter,
 	})
 }
 
@@ -217,10 +223,17 @@ func buildSite(ctx context.Context, command *cli.Command) error {
 	if command.Args().Present() {
 		directory = command.Args().First()
 	}
-	result, buildErr := generator.BuildVersion(ctx, directory, command.Root().Version)
+	override, err := readDevelopmentCompatibilityOverride(command.Root().Version)
+	if err != nil {
+		return err
+	}
+	result, buildErr := generator.BuildWithOptions(ctx, directory, generator.BuildOptions{
+		Version: command.Root().Version, DevelopmentCompatibilityOverride: override,
+	})
 	if err := console.New(command.Root().ErrWriter).Warnings(result.Warnings); err != nil {
 		return errors.Join(buildErr, fmt.Errorf("report build warning: %w", err))
 	}
+
 	if buildErr != nil {
 		return buildErr
 	}
@@ -234,4 +247,18 @@ func buildSite(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("report build result: %w", err)
 	}
 	return nil
+}
+
+func readDevelopmentCompatibilityOverride(version string) (*string, error) {
+	if version != "dev" {
+		return nil, nil
+	}
+	override, present := os.LookupEnv(developmentCompatibilityEnv)
+	if !present {
+		return nil, nil
+	}
+	if err := theme.ValidateDevelopmentCompatibilityOverride(override); err != nil {
+		return nil, fmt.Errorf("%s: %w", developmentCompatibilityEnv, err)
+	}
+	return &override, nil
 }

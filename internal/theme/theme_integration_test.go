@@ -102,10 +102,10 @@ func TestInitializedThemeDeclaresTestedCompatibility_integration(t *testing.T) {
 	if manifest.Name != "custom" || manifest.Cress.Minimum != "1.3.0" {
 		t.Fatalf("initialized theme manifest = %+v", manifest)
 	}
-	if _, err := CheckCompatibility(manifest, "1.2.0"); err == nil {
+	if _, err := CheckCompatibility(manifest, "1.2.0", nil); err == nil {
 		t.Fatal("scaffold accepted an incompatible Cress version")
 	}
-	if _, err := CheckCompatibility(manifest, "1.3.0"); err != nil {
+	if _, err := CheckCompatibility(manifest, "1.3.0", nil); err != nil {
 		t.Fatalf("scaffold rejected its tested Cress version: %v", err)
 	}
 }

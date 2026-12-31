@@ -16,6 +16,7 @@ import (
 
 	"github.com/cozybadgerde/cress/internal/generator"
 	"github.com/cozybadgerde/cress/internal/output"
+	"github.com/cozybadgerde/cress/internal/theme"
 )
 
 const testTimeout = 10 * time.Second
@@ -162,6 +163,71 @@ func TestPreviewNoticeRebuilds(t *testing.T) {
 	_, body = getPage(t, address+"/")
 	if strings.Contains(body, `class="site-notice"`) {
 		t.Fatalf("removed notice remains in preview: %s", body)
+	}
+}
+
+func TestPreviewDevelopmentCompatibilityOverride(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	override := "1.3.0"
+	site := t.TempDir()
+	writeSource(t, site, "cress.toml", "[site]\nhost = 'https://example.org'\n[theme]\nname = 'demo'\n")
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nOriginal")
+	if err := theme.Init(context.Background(), site, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	address, _, stderr, _ := startTestPreview(t, Options{
+		Directory: site, Version: "dev", DevelopmentCompatibilityOverride: &override, Port: 0,
+	}, generator.BuildPreview)
+	waitFor(t, stderr, "1.3.0 (development compatibility override)")
+	awaitBody(t, address+"/", "Original")
+	t.Setenv("CRESS_DEV_COMPAT_VERSION", "invalid")
+
+	writeSource(t, site, "themes/demo/theme.json",
+		`{"name":"demo","version":"1.0.0","cress":{"minimum":"1.4.0","major":1}}`)
+	waitFor(t, stderr, "requires Cress major 1, minimum 1.4.0")
+	_, body := getPage(t, address+"/")
+	if !strings.Contains(body, "Original") {
+		t.Fatalf("incompatible theme replaced the last successful preview: %s", body)
+	}
+
+	writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nUpdated")
+	writeSource(t, site, "themes/demo/theme.json",
+		`{"name":"demo","version":"1.0.0","cress":{"minimum":"1.3.0","major":1}}`)
+	awaitBody(t, address+"/", "Updated")
+}
+
+func TestPreviewCompatibilityOverrideValidation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem and HTTP integration test")
+	}
+	for _, override := range []string{"", "1.2.0", "invalid"} {
+		t.Run("release/"+override, func(t *testing.T) {
+			site := t.TempDir()
+			writeSource(t, site, "cress.toml", "[site]\nhost = 'https://example.org'\n")
+			writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++\nRelease preview")
+			address, _, stderr, _ := startTestPreview(t, Options{
+				Directory: site, Version: "1.3.0", DevelopmentCompatibilityOverride: &override, Port: 0,
+			}, generator.BuildPreview)
+			awaitBody(t, address+"/", "Release preview")
+			if strings.Contains(stderr.snapshot(), "development compatibility override") {
+				t.Fatal("release preview reported the development override")
+			}
+		})
+	}
+	for _, override := range []string{"", "invalid"} {
+		t.Run("development/"+override, func(t *testing.T) {
+			site := t.TempDir()
+			writeSource(t, site, "content/index.md", "+++\ntitle = 'Home'\n+++")
+			err := run(context.Background(), Options{
+				Directory: site, Version: "dev", DevelopmentCompatibilityOverride: &override,
+				Port: 0, Output: io.Discard, Errors: io.Discard,
+			}, generator.BuildPreview)
+			if err == nil || !strings.Contains(err.Error(), "development compatibility override") {
+				t.Fatalf("preview error = %v", err)
+			}
+		})
 	}
 }
 

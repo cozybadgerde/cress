@@ -13,7 +13,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const developmentVersion = "1.3.0"
+const developmentCompatibilityBaseline = "1.3.0"
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -97,12 +97,30 @@ func ParseManifest(source []byte) (Manifest, []string, error) {
 	return manifest, warnings, nil
 }
 
+// ValidateDevelopmentCompatibilityOverride validates an explicit development baseline.
+func ValidateDevelopmentCompatibilityOverride(override string) error {
+	if !validVersion(override) {
+		return fmt.Errorf("must be a complete semantic version without a v prefix, got %q", override)
+	}
+	return nil
+}
+
 // CheckCompatibility validates a runtime version without bypassing development checks.
-func CheckCompatibility(manifest Manifest, version string) ([]string, error) {
+func CheckCompatibility(manifest Manifest, version string, override *string) ([]string, error) {
 	var warnings []string
 	if version == "dev" {
-		version = developmentVersion
-		warnings = append(warnings, "development runtime: checking named theme against compatibility baseline "+developmentVersion)
+		version = developmentCompatibilityBaseline
+		if override != nil {
+			if err := ValidateDevelopmentCompatibilityOverride(*override); err != nil {
+				return nil, fmt.Errorf("development compatibility override: %w", err)
+			}
+			version = *override
+		}
+		warning := "development runtime: checking named theme against compatibility baseline " + version
+		if override != nil {
+			warning += " (development compatibility override)"
+		}
+		warnings = append(warnings, warning)
 	}
 	version = strings.TrimPrefix(version, "v")
 	if !validVersion(version) {

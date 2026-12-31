@@ -74,11 +74,12 @@ func RequiredTemplateNames() []string {
 
 // Request selects a package and prepares its language and deployment URLs.
 type Request struct {
-	Site     string
-	Name     string
-	Language string
-	Prefix   string
-	Version  string
+	Site                             string
+	Name                             string
+	Language                         string
+	Prefix                           string
+	Version                          string
+	DevelopmentCompatibilityOverride *string
 }
 
 // Asset is a designated public theme file.
@@ -164,7 +165,7 @@ func Load(ctx context.Context, request Request) (pkg Package, warnings []string,
 		}
 		return pkg, warnings, fmt.Errorf("theme %s: %w", request.Name, err)
 	}
-	diagnostics, err := CheckCompatibility(pkg.Manifest, request.Version)
+	diagnostics, err := CheckCompatibility(pkg.Manifest, request.Version, request.DevelopmentCompatibilityOverride)
 	warnings = append(warnings, diagnostics...)
 	return pkg, warnings, err
 }

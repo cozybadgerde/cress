@@ -119,6 +119,22 @@ Use `mise tasks ls` to list the tasks defined in
 [`mise.toml`](../mise.toml). The tasks call ordinary tools, so native Go
 commands remain usable directly.
 
+### Development theme compatibility
+
+Development builds report `dev` and check theme compatibility against a
+compiled baseline. To use a different baseline for a build or preview, set
+`CRESS_DEV_COMPAT_VERSION` to a complete semantic version without a `v` prefix:
+
+```sh
+CRESS_DEV_COMPAT_VERSION=1.3.0 go run ./cmd/cress site build /path/to/site
+```
+
+An empty or invalid value fails. The development warning reports the
+effective baseline and whether it was overridden. The same check applies to
+built-in and local themes, so an older baseline can reject a built-in theme.
+Released binaries ignore the variable. It does not change `cress version` or
+emulate an older release; test with that release's binary to verify behavior.
+
 ## Building
 
 ```sh

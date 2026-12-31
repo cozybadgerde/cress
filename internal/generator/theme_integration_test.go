@@ -12,6 +12,51 @@ import (
 	"github.com/cozybadgerde/cress/internal/theme"
 )
 
+func TestDevelopmentCompatibilityOverrideBuild(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	for _, themeName := range []string{"poppy", "demo"} {
+		t.Run(themeName, func(t *testing.T) {
+			site := createSite(t, map[string]string{
+				"cress.toml":       "[site]\nhost = 'https://example.org'\n[theme]\nname = '" + themeName + "'\n",
+				"content/index.md": "+++\ntitle = 'Home'\n+++\nOriginal",
+			})
+			if themeName == "demo" {
+				if err := theme.Init(context.Background(), site, themeName); err != nil {
+					t.Fatal(err)
+				}
+			}
+			override := "1.3.0"
+			options := generator.BuildOptions{Version: "dev", DevelopmentCompatibilityOverride: &override}
+			result, err := generator.BuildWithOptions(context.Background(), site, options)
+			if err != nil || len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "development compatibility override") {
+				t.Fatalf("development build = %+v, %v", result, err)
+			}
+			outputPath := filepath.Join(site, "public", "index.html")
+			previous, err := os.ReadFile(outputPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, override = range []string{"1.2.0", "invalid"} {
+				if _, err := generator.BuildWithOptions(context.Background(), site, options); err == nil {
+					t.Fatalf("development build accepted override %q", override)
+				}
+				current, err := os.ReadFile(outputPath)
+				if err != nil || string(current) != string(previous) {
+					t.Fatalf("override %q changed previous output: %v", override, err)
+				}
+				result, err := generator.BuildWithOptions(context.Background(), site, generator.BuildOptions{
+					Version: "1.3.0", DevelopmentCompatibilityOverride: &override,
+				})
+				if err != nil || len(result.Warnings) != 0 {
+					t.Fatalf("release build with override %q = %+v, %v", override, result, err)
+				}
+			}
+		})
+	}
+}
+
 func TestBuildInitializedTheme(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping filesystem integration test")

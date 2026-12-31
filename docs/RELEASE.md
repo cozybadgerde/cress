@@ -172,7 +172,7 @@ shasum -a 256 --check --ignore-missing checksums.txt
 If anything passes that should fail, or fails that should pass, delete the
 release and investigate before announcing it.
 
-Development builds use `developmentVersion` in
+Development builds use `developmentCompatibilityBaseline` in
 [`internal/theme/manifest.go`](../internal/theme/manifest.go) as their theme
 compatibility baseline. Update it when development supports a newer release
 baseline, and update the compatibility tests and run the checks. The

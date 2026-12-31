@@ -43,6 +43,7 @@ func (file privateFile) Close() error {
 const validManifest = `{"name":"demo","version":"1.2.3","cress":{"minimum":"1.0.0","major":1}}`
 
 func TestManifestAndCompatibility(t *testing.T) {
+	t.Setenv("CRESS_DEV_COMPAT_VERSION", "invalid")
 	manifest, warnings, err := ParseManifest([]byte(validManifest))
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("manifest=%+v warnings=%v err=%v", manifest, warnings, err)
@@ -54,18 +55,18 @@ func TestManifestAndCompatibility(t *testing.T) {
 		{"dev", true}, {"v1.0.0", true}, {"1.2.0", true}, {"1.0.0+build", true},
 		{"1.0.0-rc.1", false}, {"2.0.0", false}, {"0.9.0", false}, {"junk", false},
 	} {
-		warnings, err := CheckCompatibility(manifest, test.version)
+		warnings, err := CheckCompatibility(manifest, test.version, nil)
 		if (err == nil) != test.valid || (len(warnings) == 1) != (test.version == "dev") {
 			t.Errorf("version=%s warnings=%v error=%v", test.version, warnings, err)
 		}
 	}
 	manifest.Cress.Minimum = "1.3.0"
-	if warnings, err := CheckCompatibility(manifest, "dev"); err != nil ||
+	if warnings, err := CheckCompatibility(manifest, "dev", nil); err != nil ||
 		len(warnings) != 1 || !strings.Contains(warnings[0], "1.3.0") {
 		t.Fatalf("development runtime rejected its compatibility baseline: %v, %v", warnings, err)
 	}
 	manifest.Cress.Minimum = "1.3.1"
-	if _, err := CheckCompatibility(manifest, "dev"); err == nil {
+	if _, err := CheckCompatibility(manifest, "dev", nil); err == nil {
 		t.Fatal("development runtime accepted a theme newer than its compatibility baseline")
 	}
 	for _, source := range []string{
@@ -81,6 +82,42 @@ func TestManifestAndCompatibility(t *testing.T) {
 	_, warnings, err = ParseManifest([]byte(strings.Replace(validManifest, `"major":1`, `"major":1,"future":true`, 1)))
 	if err != nil || len(warnings) != 1 {
 		t.Fatalf("unknown field warnings=%v err=%v", warnings, err)
+	}
+}
+
+func TestDevelopmentCompatibilityOverride(t *testing.T) {
+	manifest := Manifest{Name: "demo", Cress: Compatibility{Major: 1, Minimum: "1.3.0"}}
+	for _, test := range []struct {
+		name, override, runtime, wantWarning, wantError string
+	}{
+		{"matching", "1.3.0", "dev", "1.3.0 (development compatibility override)", ""},
+		{"newer with metadata", "1.4.0+build", "dev", "1.4.0+build (development compatibility override)", ""},
+		{"older", "1.2.0", "dev", "1.2.0 (development compatibility override)", "requires Cress"},
+		{"prerelease", "1.3.0-rc.1", "dev", "1.3.0-rc.1 (development compatibility override)", "requires Cress"},
+		{"other major", "2.0.0", "dev", "2.0.0 (development compatibility override)", "requires Cress"},
+		{"empty", "", "dev", "", "development compatibility override"},
+		{"invalid", "not-a-version", "dev", "", "development compatibility override"},
+		{"short", "1.3", "dev", "", "development compatibility override"},
+		{"prefix", "v1.3.0", "dev", "", "development compatibility override"},
+		{"whitespace", " 1.3.0 ", "dev", "", "development compatibility override"},
+		{"release ignores invalid", "invalid", "1.3.0", "", ""},
+		{"release ignores empty", "", "1.3.0", "", ""},
+		{"release ignores valid", "2.0.0", "1.3.0", "", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			warnings, err := CheckCompatibility(manifest, test.runtime, &test.override)
+			if (err != nil) != (test.wantError != "") ||
+				(err != nil && !strings.Contains(err.Error(), test.wantError)) {
+				t.Fatalf("error = %v, want %q", err, test.wantError)
+			}
+			if test.wantWarning == "" {
+				if len(warnings) != 0 {
+					t.Fatalf("unexpected warnings: %v", warnings)
+				}
+			} else if len(warnings) != 1 || !strings.Contains(warnings[0], test.wantWarning) {
+				t.Fatalf("warnings = %v, want %q", warnings, test.wantWarning)
+			}
+		})
 	}
 }
 

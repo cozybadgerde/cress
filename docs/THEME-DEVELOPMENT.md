@@ -102,7 +102,8 @@ why instead. Symlinks and special files anywhere in a theme fail too.
   a minimum of `1.2.0`.
 - Development builds of Cress report `dev` and check against the current
   development [baseline](../internal/theme/manifest.go), with a warning.
-  The baseline can be newer than the latest stable release.
+  The baseline can be newer than the latest stable release. Developers can
+  [override it](DEVELOPER.md#development-theme-compatibility) for local checks.
 - Unknown fields produce a warning. Invalid known fields fail.
 
 The [manifest schema](../schemas/theme.schema.json) lists the allowed values.
