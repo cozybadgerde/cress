@@ -101,6 +101,19 @@ Reference documents:
 - [Architectural decision records](docs/adr/): accepted decisions and their
   rationale, listed in the [decision index](docs/ARCHITECTURE.md#architecture-decision-records).
 
+Coding agents can read these guides through
+[Context7](https://context7.com/cozybadgerde/cress). Name the library ID in
+your prompt:
+
+```text
+How do I preview drafts with Cress? Use library /cozybadgerde/cress.
+```
+
+Add the release, such as `v1.2.0`, to ask about the version you run. Without
+it, answers can describe unreleased features. Context7's
+[usage tips](https://context7.com/docs/tips) show how to make your agent use it
+automatically.
+
 ## Contributing
 
 Open an [issue](https://github.com/cozybadgerde/cress/issues) for ideas,

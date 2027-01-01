@@ -1,4 +1,28 @@
 {
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Cress",
+  "description": "Offline static site generator for small businesses and solopreneurs. It turns Markdown content, a TOML configuration file, and a theme into static website files.",
+  "folders": ["docs"],
+  "excludeFolders": [
+    "docs/adr",
+    "docs/assets",
+    "archive",
+    "archived",
+    "old",
+    "deprecated",
+    "legacy"
+  ],
+  "excludeFiles": [
+    "PRD.md",
+    "RELEASE.md",
+    "CHANGELOG.md",
+    "LICENSE.md",
+    "CODE_OF_CONDUCT.md"
+  ],
+  "rules": [
+    "The main documentation follows the development branch. Check `cress version` and do not assume unreleased features exist in a release."
+  ],
+  "previousVersions": [{ "tag": "v1.2.0" }],
   "url": "https://context7.com/cozybadgerde/cress",
   "public_key": "pk_Q4DphamXjO2NLixE3V2kk"
 }

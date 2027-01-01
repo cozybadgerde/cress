@@ -149,7 +149,9 @@ To change colors, the logo, fonts, or styles, or to add HTML for
 integrations such as statistics, see the
 [customization guide](CUSTOMIZE.md).
 
-For example, add social links in the order you want them shown:
+### Add social links
+
+Add social links in the order you want them shown:
 
 ```toml
 [navigation]
@@ -165,7 +167,9 @@ Leave `social` empty or omit it to hide the social navigation. Custom themes
 can choose whether to display social links. These links do not add `sameAs`
 to profile structured data.
 
-To show a notice on every page, add a `[notice]` table:
+### Show a site-wide notice
+
+To show a notice on every page, add a `[notice]` table to `cress.toml`:
 
 ```toml
 [notice]

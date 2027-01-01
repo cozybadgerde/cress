@@ -26,6 +26,10 @@ gh release list --repo cozybadgerde/cress
 
 Replace `v1.2.0` with the intended version.
 
+For a stable release, add its tag to `previousVersions` in
+[`context7.json`](../context7.json) and merge that change before you tag. This
+lets Context7 users ask about that release. The list holds at most 20 entries.
+
 ## 2. Go through the pre-tag checklist
 
 Do this for every major and minor release. For patch releases, check what
@@ -95,6 +99,9 @@ The push starts the [release workflow](../.github/workflows/release.yml):
 4. The archive smoke test runs against the built files.
 5. The workflow compares the uploaded digests with the tested files and
    publishes that exact draft. Nothing is rebuilt in between.
+6. For a stable release, it asks Context7 to refresh the documentation. This
+   needs the `CONTEXT7_API_KEY` repository secret, which holds a key from the
+   [Context7 dashboard](https://context7.com/dashboard).
 
 Watch the run:
 
@@ -104,7 +111,11 @@ gh run watch --repo cozybadgerde/cress
 
 ## 5. If the run fails
 
-A failed run can leave drafts behind. Don't publish them by hand.
+If only the `context7` job failed, the release is published. Keep it, fix the
+cause, and rerun the failed job with `gh run rerun <run-id> --failed`. You can
+also refresh on the [library page](https://context7.com/cozybadgerde/cress).
+
+For other failures, a run can leave drafts behind. Don't publish them by hand.
 
 1. Read the failed run's log and fix the cause.
 2. List all releases and drafts for the tag with their IDs:
@@ -171,6 +182,20 @@ shasum -a 256 --check --ignore-missing checksums.txt
 
 If anything passes that should fail, or fails that should pass, delete the
 release and investigate before announcing it.
+
+## 7. Check the Context7 index
+
+The workflow only starts the refresh. After a stable release, check the result:
+
+1. Open the library in [Library Owners](https://context7.com/owners). Confirm
+   that indexing finished and that Context7 reports no errors or rejected
+   settings.
+2. Ask the [library](https://context7.com/cozybadgerde/cress) about something
+   new in the release and about theme development. Check that the answers and
+   source links are current.
+3. Ask for the released version and check that Context7 serves it.
+
+## Update development defaults
 
 Development builds use `developmentCompatibilityBaseline` in
 [`internal/theme/manifest.go`](../internal/theme/manifest.go) as their theme
