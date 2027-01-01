@@ -26,10 +26,6 @@ gh release list --repo cozybadgerde/cress
 
 Replace `v1.2.0` with the intended version.
 
-For a stable release, add its tag to `previousVersions` in
-[`context7.json`](../context7.json) and merge that change before you tag. This
-lets Context7 users ask about that release. The list holds at most 20 entries.
-
 ## 2. Go through the pre-tag checklist
 
 Do this for every major and minor release. For patch releases, check what
@@ -188,12 +184,15 @@ release and investigate before announcing it.
 The workflow only starts the refresh. After a stable release, check the result:
 
 1. Open the library in [Library Owners](https://context7.com/owners). Confirm
-   that indexing finished and that Context7 reports no errors or rejected
-   settings.
-2. Ask the [library](https://context7.com/cozybadgerde/cress) about something
+   that indexing finished and that Context7 reports no errors.
+2. Under **Settings**, add the release tag, such as `v1.2.0`, as a version.
+   Context7 did not pick it up from [`context7.json`](../context7.json).
+3. If you changed the folders or files in `context7.json`, enter the same
+   values under **Settings** and refresh.
+4. Ask the [library](https://context7.com/cozybadgerde/cress) about something
    new in the release and about theme development. Check that the answers and
    source links are current.
-3. Ask for the released version and check that Context7 serves it.
+5. Ask for the released version and check that the source links use its tag.
 
 ## Update development defaults
 
