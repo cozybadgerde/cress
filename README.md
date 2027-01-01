@@ -4,6 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/cozybadgerde/cress?include_prereleases&label=release)](https://github.com/cozybadgerde/cress/releases)
 [![Open issues](https://img.shields.io/github/issues/cozybadgerde/cress?label=issues)](https://github.com/cozybadgerde/cress/issues)
 ![Languages](https://img.shields.io/github/languages/count/cozybadgerde/cress)
+[![Docs on Context7](https://img.shields.io/badge/docs-Context7-blue)](https://context7.com/cozybadgerde/cress)
 
 A cozy static site generator. Fresh little sites, fast.
 
