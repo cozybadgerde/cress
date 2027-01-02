@@ -1,14 +1,14 @@
 [tools]
 go = "1.27.5"
-golangci-lint = "2.15.0"
-goreleaser = "2.20.1"
-"github:shinagawa-web/gomarklint" = "3.3.2"
-"github:hadolint/hadolint" = "2.17.0"
-typos = "1.52.2"
+golangci-lint = "2.16.0"
+goreleaser = "2.20.7"
+"github:shinagawa-web/gomarklint" = "3.3.4"
+"github:hadolint/hadolint" = "2.20.0"
+typos = "1.54.0"
 taplo = "0.10.0"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
-cosign = "3.1.4"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
+cosign = "3.1.7"
 
 [tasks.check]
 description = "Check formatting, lint, spelling, licenses, and tests without editing files"

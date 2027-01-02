@@ -159,7 +159,7 @@ func TestSessionAttemptReleasesSiteLockOnFailure(t *testing.T) {
 			site := t.TempDir()
 			session := newTestSession(t, site)
 			if failure == "target" {
-				if err := os.Chmod(session.directory, directoryMode); err != nil {
+				if err := os.Chmod(session.directory, directoryMode); err != nil { // #nosec G302 -- deliberately invalid session mode
 					t.Fatal(err)
 				}
 			}
