@@ -57,6 +57,18 @@ done
 description = "Lint Markdown and internal anchors"
 run = "gomarklint"
 
+[tasks."check:outdated"]
+description = "List outdated direct Go modules (needs network access)"
+run = """
+set -e
+outdated=$(go list -m -u -f '{% raw %}{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}{% endraw %}' all)
+if [ -n "$outdated" ]; then
+  printf 'Outdated Go modules:\\n%s\\n' "$outdated"
+  exit 1
+fi
+echo "All direct Go modules are current."
+"""
+
 [tasks."check:spelling"]
 description = "Check spelling"
 run = "typos"

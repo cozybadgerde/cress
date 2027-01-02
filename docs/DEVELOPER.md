@@ -190,6 +190,9 @@ Save it as WebP at quality 80 to `docs/assets/<theme>.webp`, and update the
 alt text and description in the overview if the layout changed.
 
 For packaging changes, also run `mise run check:goreleaser`.
+To find outdated direct Go modules, run `mise run check:outdated`. It needs
+network access and fails when an update is available, so `mise run check`
+does not include it.
 The [release guide](RELEASE.md) covers the pre-tag checklist, local
 rehearsal, and publication.
 
