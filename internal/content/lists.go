@@ -156,6 +156,7 @@ func paginate(list *Page, config Config) []Page {
 		item := *list
 		item.feed = nil
 		if index > 0 {
+			item.aliases = nil
 			item.Destination = path.Join(path.Dir(list.Destination), strconv.Itoa(link.Number), "index.html")
 			item.Data.URL = link.URL
 			if config.Host != "" {

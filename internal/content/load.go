@@ -107,6 +107,11 @@ func Load(ctx context.Context, site string, config Config) (prepared Prepared, w
 		return prepared, warnings, err
 	}
 	prepared.Assets = append(prepared.Assets, publication...)
+	redirects, err := prepareRedirects(prepared.Pages, config)
+	if err != nil {
+		return prepared, warnings, err
+	}
+	prepared.Assets = append(prepared.Assets, redirects...)
 	return prepared, warnings, nil
 }
 

@@ -12,6 +12,9 @@ published_at = 2026-10-21
 updated_at = 2026-10-23
 # Optional plain text for lists; not extracted from the body or description.
 excerpt = "Explore headings, links, images, tables, code, and captions."
+# Old addresses that forward here after a page is renamed or moved.
+# Open /style-guide/ in the preview to try it.
+aliases = ["/style-guide/"]
 
 # Only landing pages inherit site.image; an explicit image replaces it.
 # To clear it, put image = { src = "" } above [image] instead of this table.

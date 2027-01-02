@@ -279,3 +279,69 @@ func TestBuildPublicationCollisions(t *testing.T) {
 		t.Fatalf("authored sitemap changed: %s, %v", data, err)
 	}
 }
+
+func TestBuildAliases(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping filesystem integration test")
+	}
+	site := createSite(t, map[string]string{
+		"cress.toml": "[site]\nhost = 'https://example.org'\n[list]\nper_page = 1",
+		"content/blog/list.md": "+++\ntitle = 'Journal'\ntype = 'list'\n" +
+			"aliases = ['/news/']\n+++",
+		"content/blog/first.md":  "+++\ntitle = 'First'\npublished_at = 2026-01-01\n+++",
+		"content/blog/second.md": "+++\ntitle = 'Second'\npublished_at = 2026-01-02\n+++",
+		"content/hidden.md":      "+++\ndraft = true\naliases = ['/secret/']\n+++",
+	})
+	result, err := generator.Build(context.Background(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Three content pages, one numbered list page, and the 404 page.
+	if result.Pages != 5 {
+		t.Fatalf("redirects counted as pages: %d", result.Pages)
+	}
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join(site, "public", name)) // #nosec G304 -- test-owned output
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	redirect := read("news/index.html")
+	if !strings.Contains(redirect, `content="0; url=/blog/list/"`) || strings.Contains(read("sitemap.xml"), "/news/") {
+		t.Fatalf("redirect = %s, sitemap = %s", redirect, read("sitemap.xml"))
+	}
+	if _, err := os.Lstat(filepath.Join(site, "public", "secret")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("draft alias published: %v", err)
+	}
+
+	for alias, owner := range map[string]string{
+		"/blog/first/":  "content/blog/first.md",
+		"/Blog/Second/": "content/blog/second.md",
+		"/news/":        "content/blog/list.md alias /news/",
+		"/themes/":      "static/themes",
+	} {
+		sources := map[string]string{"content/other.md": "+++\ntitle = 'Other'\naliases = ['" + alias + "']\n+++"}
+		if owner == "static/themes" {
+			sources["static/themes"] = "file in the way"
+		}
+		for name, body := range sources {
+			path := filepath.Join(site, name)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := generator.Build(context.Background(), site)
+		if err == nil || !strings.Contains(err.Error(), "collision") ||
+			!strings.Contains(err.Error(), "content/other.md alias "+alias) ||
+			!strings.Contains(err.Error(), owner) {
+			t.Errorf("alias %s: error = %v", alias, err)
+		}
+		if read("news/index.html") != redirect {
+			t.Errorf("alias %s changed previous output", alias)
+		}
+	}
+}

@@ -17,6 +17,15 @@
     "published_at": { "$ref": "#/$defs/date" },
     "updated_at": { "$ref": "#/$defs/date" },
     "excerpt": { "type": "string" },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^/([^/?#%\\\\]+/)+$",
+        "description": "Former address from the site root; runtime also rejects . and .. segments, .html names, and control characters."
+      },
+      "description": "Old addresses of this page that forward to it."
+    },
     "list": {
       "type": "object",
       "properties": {

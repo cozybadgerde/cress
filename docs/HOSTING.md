@@ -35,6 +35,37 @@ missing page and confirm the generated `404.html` is shown with HTTP status
 404. Also check HTTPS, redirects, and any configured path prefix. Do not use
 `cress site preview` as a production server.
 
+### Redirect moved pages
+
+Renaming or moving a page changes its address, so bookmarks and links from
+other sites stop working. List the old addresses in the page's settings to
+forward them. If you rename `content/team.md` to `content/about-us.md`, add
+`aliases` to the renamed page:
+
+```toml
++++
+title = "About us"
+aliases = ["/team/"]
++++
+```
+
+Write each address as it appeared after your domain, starting and ending with
+`/`. Leave out the `[site] path` prefix. Use the readable form, such as
+`/über-uns/`, not `%C3%BC`. Addresses ending in `.html` file names are not
+supported.
+
+Cress writes a small page at each old address that forwards visitors to the
+current one. The build stops when an old address is already used by a page,
+a file, or another alias. Try it in the sample site, where `content/tour.md`
+forwards `/style-guide/`.
+
+The redirect works on any static host without configuration. The host answers
+with status 200, and the browser then follows an immediate meta refresh.
+Search engines such as Google treat this as a permanent redirect, but other
+tools may not. If your host supports permanent redirects (status 301 or 308),
+prefer them and configure them at the host. Remove the matching alias so only
+one of them applies.
+
 ### Control crawler access
 
 Cress generates `robots.txt` with permission for all crawlers by default.

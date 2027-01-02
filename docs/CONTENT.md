@@ -21,6 +21,9 @@ Create a file ending in `.md` in `content/`. Its name becomes its address:
 | `content/about.md` | `/about/` |
 | `content/journal/first-visit.md` | `/journal/first-visit/` |
 
+Renaming or moving a published file changes its address. See how to
+[redirect the old address](HOSTING.md#redirect-moved-pages).
+
 Begin the file with its settings between two `+++` lines, then write:
 
 ```markdown

@@ -114,7 +114,9 @@ List preparation selects logical direct children from visible ordinary
 pages after image and caption URLs are resolved. It supplies metadata-only
 entries in their final order. Publication preparation creates canonical
 URLs and XML sitemap/robots files without inspecting filesystem clocks;
-generated files share the same collision checker as local assets.
+generated files share the same collision checker as local assets. Redirect
+pages for the `aliases` of visible pages are prepared the same way, without
+theme templates, and stay out of the sitemap.
 
 Content preparation can run and be tested without templates. The renderer
 can be tested with a hand-built render model.
@@ -316,6 +318,7 @@ The following index includes accepted and superseded decisions:
 - [0026: External build checks](adr/0026-external-build-checks.md).
 - [0027: Manual theme installation](adr/0027-manual-theme-installation.md).
 - [0028: Install and update with a script](adr/0028-install-script-updates.md).
+- [0029: Redirect moved pages with aliases](adr/0029-page-aliases.md).
 
 ## Next steps
 

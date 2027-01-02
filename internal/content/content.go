@@ -24,6 +24,7 @@ type Page struct {
 	pageImage   bool
 	list        listOptions
 	feed        []feedEntry
+	aliases     []string
 }
 
 type parsedFrontmatter struct {
@@ -37,6 +38,7 @@ type parsedFrontmatter struct {
 	list        listOptions
 	imageSet    bool
 	image       *page.Image
+	aliases     []string
 	body        []byte
 }
 
@@ -75,6 +77,7 @@ func prepareMetadata(name string, source []byte, config Config) (Page, []string,
 	prepared.Data.UpdatedAt = metadata.updatedAt
 	prepared.Data.Excerpt = metadata.excerpt
 	prepared.list = metadata.list
+	prepared.aliases = metadata.aliases
 	if metadata.pageType == page.Landing {
 		prepared.Data.Image = config.Image
 	}
@@ -122,7 +125,7 @@ func parseFrontmatter(source []byte, sourceName string, config Config) (parsedFr
 	var warnings []string
 	input := fields{values: values, source: sourceName, kind: "frontmatter", warnings: &warnings}
 	input.warnUnknown("title", "draft", "description", "type", "image",
-		"published_at", "updated_at", "excerpt", "list")
+		"published_at", "updated_at", "excerpt", "list", "aliases")
 
 	if value, exists := values["draft"]; exists {
 		draft, ok := value.(bool)
@@ -162,6 +165,10 @@ func parseFrontmatter(source []byte, sourceName string, config Config) (parsedFr
 		return metadata, warnings, err
 	}
 	metadata.list, err = input.readList(metadata.pageType, config.ListPerPage)
+	if err != nil {
+		return metadata, warnings, err
+	}
+	metadata.aliases, err = input.readAliases()
 	if err != nil {
 		return metadata, warnings, err
 	}

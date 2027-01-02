@@ -48,7 +48,9 @@ Maintainers choose navigation and site identity, including branding and
 language. Cress provides built-in themes for different kinds of businesses
 and supports locally supplied themes and customization.
 
-Maintainers can publish a manually managed notice across a site.
+Maintainers can publish a manually managed notice across a site. They can
+forward the old addresses of moved pages without configuring a server
+([ADR 0029](adr/0029-page-aliases.md)).
 
 Published sites include the information needed for search engines, shared
 links, and feed readers. Generated files can be served at a domain root or
