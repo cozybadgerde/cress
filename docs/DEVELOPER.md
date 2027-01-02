@@ -225,7 +225,7 @@ go test -count=1 -shuffle=12345 -timeout=120s ./internal/preview
 Add `-race` when reproducing a race test failure. The separate release
 archive smoke test retains its five-minute timeout.
 
-`mise run check` includes gosec through golangci-lint. Run `mise run vuln`
+`mise run check` includes gosec through golangci-lint. Run `mise run check:vuln`
 to check dependencies against the Go vulnerability database; this check
 requires network access. CI also runs it weekly and on manual dispatch.
 Review findings against the documented trust boundaries.

@@ -105,7 +105,7 @@ run = "go test -count=1 -shuffle=on -timeout 120s ./..."
 description = "Run race-enabled tests for all Go packages"
 run = "go test -race -count=1 -shuffle=on -timeout 120s ./..."
 
-[tasks.vuln]
+[tasks."check:vuln"]
 description = "Check dependencies for known vulnerabilities"
 run = "govulncheck ./..."
 

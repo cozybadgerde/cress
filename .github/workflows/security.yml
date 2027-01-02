@@ -16,4 +16,4 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      - run: mise run vuln
+      - run: mise run check:vuln
